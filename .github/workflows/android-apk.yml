@@ -27,9 +27,9 @@ jobs:
 
       - name: Install Android 36 SDK packages & accept licenses
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          sdkmanager "platforms;android-36.1" || true
+          yes | sdkmanager --licenses || true
+          sdkmanager "cmdline-tools;latest" "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
+          yes | sdkmanager "platforms;android-36.1" || true
 
       - name: Restore debug keystore
         run: |
@@ -45,7 +45,7 @@ jobs:
           gradle-version: "9.3.1"
 
       - name: Build Debug APK (assembleDebug)
-        run: gradle :app:assembleDebug --no-configuration-cache --stacktrace
+        run: gradle :app:assembleDebug --no-configuration-cache --console=plain --stacktrace
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -56,4 +56,4 @@ jobs:
           retention-days: 30
 
       - name: Run Android unit & Robolectric tests
-        run: gradle :app:testDebugUnitTest --no-configuration-cache --stacktrace
+        run: gradle :app:testDebugUnitTest --no-configuration-cache --console=plain --stacktrace

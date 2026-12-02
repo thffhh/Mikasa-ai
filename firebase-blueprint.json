@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated MIKASA AI user profile and workspace preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL" },
+        "activeCompanionId": { "type": "string", "description": "Selected AI companion ID (mikasa, eren, or custom)" },
+        "preferredLanguage": { "type": "string", "description": "Preferred speech/chat language tag" },
+        "lowPerformanceMode": { "type": "boolean", "description": "RAM/Battery optimization toggle" },
+        "floatingAssistantOptIn": { "type": "boolean", "description": "Optional external floating bubble preference" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "activeCompanionId", "preferredLanguage", "lowPerformanceMode", "floatingAssistantOptIn", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "AI companion conversation thread",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companionId": { "type": "string" },
+        "title": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "temporary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companionId", "title", "lastMessage", "archived", "temporary", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a conversation thread",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companionId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model", "system"] },
+        "content": { "type": "string" },
+        "emotion": { "type": "string" },
+        "attachmentLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companionId", "role", "content", "emotion", "createdAt"]
+    },
+    "CompanionMemory": {
+      "title": "CompanionMemory",
+      "description": "Personal or companion-specific persistent memory",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companionId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "source": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companionId", "title", "content", "source", "createdAt", "updatedAt"]
+    },
+    "WorkspaceApp": {
+      "title": "WorkspaceApp",
+      "description": "Discovered device app pinned or configured in MIKASA Workspace",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "packageName": { "type": "string" },
+        "appName": { "type": "string" },
+        "category": { "type": "string" },
+        "operatingMode": { "type": "string", "enum": ["VIRTUAL", "CONNECTED", "NATIVE"] },
+        "compatibilityReason": { "type": "string" },
+        "webUrl": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "packageName", "appName", "category", "operatingMode", "compatibilityReason", "pinned", "createdAt", "updatedAt"]
+    },
+    "WorkspaceWindow": {
+      "title": "WorkspaceWindow",
+      "description": "Persisted internal multi-window workspace state",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "windowType": { "type": "string" },
+        "targetPackage": { "type": "string" },
+        "urlOrPath": { "type": "string" },
+        "noteContent": { "type": "string" },
+        "minimized": { "type": "boolean" },
+        "maximized": { "type": "boolean" },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "widthDp": { "type": "number" },
+        "heightDp": { "type": "number" },
+        "zIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "windowType", "minimized", "maximized", "posX", "posY", "widthDp", "heightDp", "zIndex", "createdAt", "updatedAt"]
+    },
+    "UserProject": {
+      "title": "UserProject",
+      "description": "User workspace project",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "COMPLETED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "description", "status", "createdAt", "updatedAt"]
+    },
+    "UserTask": {
+      "title": "UserTask",
+      "description": "User task or reminder",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "completed": { "type": "boolean" },
+        "dueLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "notes", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "MediaHistoryItem": {
+      "title": "MediaHistoryItem",
+      "description": "YouTube and Media3 playback history and AI summaries",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["YOUTUBE", "MEDIA3_LOCAL", "MEDIA3_REMOTE"] },
+        "uriOrVideoId": { "type": "string" },
+        "positionMs": { "type": "integer" },
+        "favorite": { "type": "boolean" },
+        "aiSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "sourceType", "uriOrVideoId", "positionMs", "favorite", "createdAt", "updatedAt"]
+    },
+    "ActionLog": {
+      "title": "ActionLog",
+      "description": "Natural-language device control execution log",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companionId": { "type": "string" },
+        "command": { "type": "string" },
+        "toolName": { "type": "string" },
+        "status": { "type": "string", "enum": ["EXECUTED", "CANCELLED", "FAILED"] },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companionId", "command", "toolName", "status", "details", "createdAt"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Multimodal file/document analysis record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "summary": { "type": "string" },
+        "contentSnippet": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "mimeType", "summary", "contentSnippet", "createdAt", "updatedAt"]
+    },
+    "CharacterProfile": {
+      "title": "CharacterProfile",
+      "description": "Admin-managed AI companion character definition",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "gender": { "type": "string" },
+        "tagline": { "type": "string" },
+        "personality": { "type": "string" },
+        "systemPrompt": { "type": "string" },
+        "voicePitch": { "type": "number" },
+        "voiceRate": { "type": "number" },
+        "accentColorHex": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "gender", "tagline", "personality", "systemPrompt", "voicePitch", "voiceRate", "accentColorHex", "enabled", "version", "createdAt", "updatedAt"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Global AI routing and workspace feature flags",
+      "type": "object",
+      "properties": {
+        "defaultModel": { "type": "string" },
+        "fastModel": { "type": "string" },
+        "reasoningModel": { "type": "string" },
+        "youtubeEnabled": { "type": "boolean" },
+        "virtualWebEnabled": { "type": "boolean" },
+        "floatingModeAllowed": { "type": "boolean" },
+        "voiceEnabled": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultModel", "fastModel", "reasoningModel", "youtubeEnabled", "virtualWebEnabled", "floatingModeAllowed", "voiceEnabled", "maintenanceMode", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin and security audit log entry",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "target", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role assignment document",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "MODERATOR"] },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and workspace settings"
+    },
+    "/users/{userId}/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User AI companion conversation threads"
+    },
+    "/users/{userId}/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages in a conversation thread"
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/CompanionMemory" },
+      "description": "Persistent AI memories scoped to user"
+    },
+    "/users/{userId}/workspace_apps/{appDocId}": {
+      "schema": { "$ref": "#/entities/WorkspaceApp" },
+      "description": "User-pinned and classified phone apps"
+    },
+    "/users/{userId}/workspace_windows/{windowId}": {
+      "schema": { "$ref": "#/entities/WorkspaceWindow" },
+      "description": "Saved multi-window workspace layout"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/UserProject" },
+      "description": "User workspace projects"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/UserTask" },
+      "description": "User tasks and reminders"
+    },
+    "/users/{userId}/media_history/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaHistoryItem" },
+      "description": "YouTube and Media3 playback history"
+    },
+    "/users/{userId}/action_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActionLog" },
+      "description": "Device control command execution logs"
+    },
+    "/users/{userId}/library_items/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Analyzed files and documents in Library"
+    },
+    "/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterProfile" },
+      "description": "Global admin-managed AI companion character definitions"
+    },
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Global model routing and feature flags"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit logs"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role registry"
+    }
+  }
+}

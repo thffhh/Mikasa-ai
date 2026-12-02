@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -49,9 +50,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import com.example.ui.theme.GlassBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -396,11 +399,13 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     val currentConfig = (configState as? UiState.Success)?.data ?: AdminConfig()
     val chars = (charsState as? UiState.Success)?.data.orEmpty()
     val audits = (auditState as? UiState.Success)?.data.orEmpty()
+    val context = LocalContext.current
 
     var defaultModel by remember(currentConfig.defaultModel) { mutableStateOf(currentConfig.defaultModel) }
     var ytEnabled by remember(currentConfig.youtubeEnabled) { mutableStateOf(currentConfig.youtubeEnabled) }
     var voiceEnabled by remember(currentConfig.voiceEnabled) { mutableStateOf(currentConfig.voiceEnabled) }
     var virtualWebEnabled by remember(currentConfig.virtualWebEnabled) { mutableStateOf(currentConfig.virtualWebEnabled) }
+    var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(currentConfig.customGeminiApiKey) }
 
     var newCharName by remember { mutableStateOf("") }
     var newCharGender by remember { mutableStateOf("Female") }
@@ -425,6 +430,22 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                             FilterChip(selected = defaultModel == m, onClick = { defaultModel = m }, label = { Text(m) })
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = customApiKey,
+                        onValueChange = { customApiKey = it },
+                        label = { Text("Custom Gemini API Key") },
+                        placeholder = { Text("AIzaSy...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = ElectricCyan,
+                            unfocusedBorderColor = GlassBorder,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("YouTube Workspace", color = TextPrimary)
                         Switch(checked = ytEnabled, onCheckedChange = { ytEnabled = it })
@@ -445,14 +466,38 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                     defaultModel = defaultModel,
                                     youtubeEnabled = ytEnabled,
                                     voiceEnabled = voiceEnabled,
-                                    virtualWebEnabled = virtualWebEnabled
+                                    virtualWebEnabled = virtualWebEnabled,
+                                    customGeminiApiKey = customApiKey
                                 )
                             )
+                            val prefs = context.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE)
+                            prefs.edit().putString("custom_gemini_api_key", customApiKey).apply()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = ObsidianVoid)
                     ) {
-                        Text("Publish Global Config", fontWeight = FontWeight.Bold)
+                        Text("Publish Global Config & API Key", fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                                context.startActivity(intent)
+                            } else {
+                                val intent = Intent(context, com.example.media.MikasaFloatingOverlayService::class.java)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    context.startForegroundService(intent)
+                                } else {
+                                    context.startService(intent)
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, ElectricCyan)
+                    ) {
+                        Text("Launch System-Wide Floating AI Bubble", color = ElectricCyan)
                     }
                 }
             }

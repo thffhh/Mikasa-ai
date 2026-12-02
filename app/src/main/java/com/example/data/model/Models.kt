@@ -233,6 +233,7 @@ data class AdminConfig(
     val defaultModel: String = "gemini-3.8-flash",
     val fastModel: String = "gemini-3.5-flash-lite",
     val reasoningModel: String = "gemini-4-argon",
+    val customGeminiApiKey: String = "",
     val youtubeEnabled: Boolean = true,
     val virtualWebEnabled: Boolean = true,
     val floatingModeAllowed: Boolean = true,

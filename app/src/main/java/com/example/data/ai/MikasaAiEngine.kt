@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -91,7 +92,8 @@ class MikasaAiEngine {
         historyPairs: List<Pair<String, String>>,
         memories: List<CompanionMemory>,
         deviceSummary: String,
-        modelName: String = "gemini-3.8-flash"
+        modelName: String = "gemini-3.8-flash",
+        customApiKey: String = ""
     ): Flow<String> = flow {
         val memoryContext = if (memories.isEmpty()) {
             "No saved personal memories yet."
@@ -108,6 +110,46 @@ class MikasaAiEngine {
             appendLine(memoryContext)
             appendLine()
             appendLine("Rules: Never claim unsupported Android root/hidden API access. Never fabricate execution results. Be helpful, natural, and concise.")
+        }
+
+        if (customApiKey.isNotBlank()) {
+            val jsonBody = JSONObject().apply {
+                put("contents", org.json.JSONArray().apply {
+                    historyPairs.takeLast(8).forEach { (role, txt) ->
+                        put(JSONObject().apply {
+                            put("role", if (role == "model") "model" else "user")
+                            put("parts", org.json.JSONArray().put(JSONObject().put("text", txt)))
+                        })
+                    }
+                    put(JSONObject().apply {
+                        put("role", "user")
+                        put("parts", org.json.JSONArray().put(JSONObject().put("text", "$systemText\n\nUser: $userPrompt")))
+                    })
+                })
+            }
+            val mediaType = "application/json; charset=utf-8".toMediaType()
+            val body = okhttp3.RequestBody.create(mediaType, jsonBody.toString())
+            val modelId = if (modelName.contains("flash")) "gemini-1.5-flash" else "gemini-1.5-pro"
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$customApiKey")
+                .post(body)
+                .build()
+
+            val response = withContext(Dispatchers.IO) { httpClient.newCall(request).execute() }
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Gemini API Error: ${response.code} ${response.message}")
+            }
+            val respString = response.body?.string().orEmpty()
+            val json = JSONObject(respString)
+            val text = json.getJSONArray("candidates")
+                .getJSONObject(0)
+                .getJSONObject("content")
+                .getJSONArray("parts")
+                .getJSONObject(0)
+                .getString("text")
+
+            emit(text)
+            return@flow
         }
 
         val model = buildModel(modelName, systemText)

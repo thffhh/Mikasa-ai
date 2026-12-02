@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Sparkles, Shield } from "lucide-react";
 import {
   type AppOperatingMode,
@@ -7,6 +7,7 @@ import {
   OPERATING_MODE_META,
   type PendingConfirmationAction,
 } from "../types/models";
+import { AnimatedCharacterFace } from "./AnimatedCharacterFace";
 
 export function companionAccentColor(companionId?: string | null): string {
   return companionId?.toLowerCase() === "eren" ? "#38BDF8" : "#F43F5E";
@@ -78,9 +79,10 @@ export const CompanionAvatarStage: React.FC<{
   emotion,
   isSpeaking,
   isListening,
-  size = 108,
+  size = 118,
   onSwitchCompanion,
 }) => {
+  const [showClassicPhoto, setShowClassicPhoto] = useState(false);
   const isEren = companion.id.toLowerCase() === "eren";
   const baseAccent = isSpeaking
     ? "#10B981"
@@ -90,9 +92,7 @@ export const CompanionAvatarStage: React.FC<{
         ? "#F43F5E"
         : emotion === "Thinking" || emotion === "Analytical"
           ? "#38BDF8"
-          : isEren
-            ? "#38BDF8"
-            : "#F43F5E";
+          : companion.accentColorHex || (isEren ? "#38BDF8" : "#F43F5E");
 
   const statusText = isSpeaking ? "Speaking" : isListening ? "Listening" : emotion;
   const stageSize = size + 38;
@@ -172,16 +172,27 @@ export const CompanionAvatarStage: React.FC<{
           })}
         </svg>
 
-        <img
-          src={companionAvatarPath(companion.id)}
-          alt={`${companion.name} avatar portrait`}
-          className="rounded-full object-cover relative z-10 transition-all duration-300"
-          style={{
-            width: size,
-            height: size,
-            border: `2.5px solid ${baseAccent}`,
-          }}
-        />
+        {showClassicPhoto ? (
+          <img
+            src={companionAvatarPath(companion.id)}
+            alt={`${companion.name} avatar portrait`}
+            className="rounded-full object-cover relative z-10 transition-all duration-300"
+            style={{
+              width: size,
+              height: size,
+              border: `2.5px solid ${baseAccent}`,
+            }}
+          />
+        ) : (
+          <AnimatedCharacterFace
+            companion={companion}
+            emotion={emotion}
+            isSpeaking={isSpeaking}
+            isListening={isListening}
+            size={size}
+            className="relative z-10"
+          />
+        )}
 
         <div
           className="absolute bottom-0.5 z-20 flex items-center gap-1.5 rounded-full bg-[#04070E]/95 px-2.5 py-0.5"
@@ -214,42 +225,53 @@ export const CompanionAvatarStage: React.FC<{
         </div>
       </div>
 
-      {onSwitchCompanion && (
-        <div className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-[#0D1424]/95 border border-[#2B3B5E] p-1">
-          <button
-            type="button"
-            onClick={() => onSwitchCompanion("mikasa")}
-            className={`flex items-center gap-1.5 rounded-full pl-1.5 pr-3.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
-              !isEren
-                ? "bg-[#F43F5E]/25 text-[#F8FAFC] border border-[#F43F5E]/85"
-                : "text-[#A3B3C9] hover:text-[#F8FAFC] border border-transparent"
-            }`}
-          >
-            <img
-              src="/assets/img_mikasa_avatar.jpg"
-              alt=""
-              className="w-5 h-5 rounded-full object-cover"
-            />
-            Mikasa
-          </button>
-          <button
-            type="button"
-            onClick={() => onSwitchCompanion("eren")}
-            className={`flex items-center gap-1.5 rounded-full pl-1.5 pr-3.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
-              isEren
-                ? "bg-[#38BDF8]/25 text-[#F8FAFC] border border-[#38BDF8]/85"
-                : "text-[#A3B3C9] hover:text-[#F8FAFC] border border-transparent"
-            }`}
-          >
-            <img
-              src="/assets/img_eren_avatar.jpg"
-              alt=""
-              className="w-5 h-5 rounded-full object-cover"
-            />
-            Eren
-          </button>
-        </div>
-      )}
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+        {onSwitchCompanion && (
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#0D1424]/95 border border-[#2B3B5E] p-1">
+            <button
+              type="button"
+              onClick={() => onSwitchCompanion("mikasa")}
+              className={`flex items-center gap-1.5 rounded-full pl-1.5 pr-3.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                !isEren
+                  ? "bg-[#F43F5E]/25 text-[#F8FAFC] border border-[#F43F5E]/85"
+                  : "text-[#A3B3C9] hover:text-[#F8FAFC] border border-transparent"
+              }`}
+            >
+              <img
+                src="/assets/img_mikasa_avatar.jpg"
+                alt=""
+                className="w-5 h-5 rounded-full object-cover"
+              />
+              Mikasa
+            </button>
+            <button
+              type="button"
+              onClick={() => onSwitchCompanion("eren")}
+              className={`flex items-center gap-1.5 rounded-full pl-1.5 pr-3.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                isEren
+                  ? "bg-[#38BDF8]/25 text-[#F8FAFC] border border-[#38BDF8]/85"
+                  : "text-[#A3B3C9] hover:text-[#F8FAFC] border border-transparent"
+              }`}
+            >
+              <img
+                src="/assets/img_eren_avatar.jpg"
+                alt=""
+                className="w-5 h-5 rounded-full object-cover"
+              />
+              Eren
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowClassicPhoto((prev) => !prev)}
+          className="rounded-full bg-[#0D1424]/95 border border-[#2B3B5E] px-2.5 py-1 font-mono-label text-[10px] text-[#A3B3C9] hover:text-[#F8FAFC] cursor-pointer"
+          title="Switch between Live Animated Face and Classic Portrait"
+        >
+          {showClassicPhoto ? "Animated Face" : "Portrait"}
+        </button>
+      </div>
     </div>
   );
 };

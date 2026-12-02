@@ -198,6 +198,20 @@ export interface LibraryItem {
   updatedAt: string;
 }
 
+export interface CustomVoiceProfile {
+  id: string;
+  name: string;
+  languageTag: string;
+  browserVoiceURI: string;
+  pitch: number;
+  rate: number;
+  samplePhrase: string;
+  audioClipDataUrl?: string | null;
+  audioClipName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CharacterProfile {
   id: string;
   name: string;
@@ -207,6 +221,9 @@ export interface CharacterProfile {
   systemPrompt: string;
   voicePitch: number;
   voiceRate: number;
+  voicePresetId?: string | null;
+  voiceName?: string | null;
+  customAudioClipDataUrl?: string | null;
   accentColorHex: string;
   enabled: boolean;
   version: number;
@@ -214,15 +231,59 @@ export interface CharacterProfile {
   updatedAt?: string;
 }
 
+export type AiProviderType = "gemini" | "openai_compatible";
+
+export interface RegisteredAiModel {
+  id: string;
+  name: string;
+  provider: AiProviderType;
+  modelId: string;
+  endpointUrl?: string;
+  description: string;
+  supportsVision: boolean;
+  supportsTools: boolean;
+  enabled: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type AgiStepActionType =
+  | "create_project"
+  | "create_task"
+  | "create_memory"
+  | "open_window"
+  | "youtube_search"
+  | "github_research"
+  | "ai_synthesis";
+
+export interface AgiExecutionStep {
+  id: string;
+  title: string;
+  actionType: AgiStepActionType;
+  detail: string;
+  targetQuery: string;
+  status: "pending" | "running" | "done" | "failed";
+  output?: string;
+}
+
+export interface AgiMissionPlan {
+  goal: string;
+  reasoningTrace: string;
+  finalBriefing: string;
+  steps: AgiExecutionStep[];
+}
+
 export interface AdminConfig {
   id: string;
   defaultModel: string;
+  activeModelId?: string;
   fastModel: string;
   reasoningModel: string;
   youtubeEnabled: boolean;
   virtualWebEnabled: boolean;
   floatingModeAllowed: boolean;
   voiceEnabled: boolean;
+  agiAutonomyEnabled?: boolean;
   maintenanceMode: boolean;
   updatedBy: string;
   createdAt?: string;
@@ -359,3 +420,48 @@ export const OPERATING_MODE_META: Record<
     color: "#F59E0B",
   },
 };
+
+export const DEFAULT_REGISTERED_MODELS: RegisteredAiModel[] = [
+  {
+    id: "model_gemini_4_hydrogen",
+    name: "Gemini 4 Hydrogen (Default)",
+    provider: "gemini",
+    modelId: "gemini-4-hydrogen",
+    description: "Balanced primary reasoning, chat, voice, AGI planning, and multimodal analysis.",
+    supportsVision: true,
+    supportsTools: true,
+    enabled: true,
+  },
+  {
+    id: "model_gemini_3_1_flash_lite",
+    name: "Gemini 3.1 Flash Lite (Ultra Fast)",
+    provider: "gemini",
+    modelId: "gemini-3.1-flash-lite",
+    description: "Low-latency voice commands, quick routing, and fast responses.",
+    supportsVision: true,
+    supportsTools: true,
+    enabled: true,
+  },
+  {
+    id: "model_gemini_4_neon",
+    name: "Gemini 4 Neon (Deep Coding & STEM)",
+    provider: "gemini",
+    modelId: "gemini-4-neon",
+    description: "Advanced coding, architecture, math, and deep AGI task decomposition.",
+    supportsVision: true,
+    supportsTools: true,
+    enabled: true,
+  },
+  {
+    id: "model_local_ollama_llama",
+    name: "Local Ollama / OpenAI-Compatible",
+    provider: "openai_compatible",
+    modelId: "llama3.2",
+    endpointUrl: "http://127.0.0.1:11434/v1",
+    description: "Self-hosted or OpenAI-compatible server endpoint (no Gemini key required for local Ollama).",
+    supportsVision: false,
+    supportsTools: true,
+    enabled: true,
+  },
+];
+

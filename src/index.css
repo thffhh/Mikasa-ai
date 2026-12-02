@@ -92,6 +92,30 @@
   animation: pulseGlow 2.6s ease-in-out infinite;
 }
 
+@keyframes faceBreathe {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-1.5px) scale(1.012);
+  }
+}
+
+.animate-face-breathe {
+  animation: faceBreathe 3.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-orbit-slow,
+  .animate-orbit-reverse,
+  .animate-pulse-glow,
+  .animate-face-breathe {
+    animation: none;
+  }
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

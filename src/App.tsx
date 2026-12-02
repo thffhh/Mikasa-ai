@@ -7,16 +7,13 @@ import {
   Home,
   MessageCircle,
   Mic,
-  Music,
-  Pause,
-  Play,
-  Square,
   X,
 } from "lucide-react";
 import { WorkspaceProvider, useWorkspace } from "./context/WorkspaceContext";
-import { MediaPlaybackProvider, useMediaPlayback } from "./context/MediaPlaybackContext";
+import { MediaPlaybackProvider } from "./context/MediaPlaybackContext";
 import { AuthScreen } from "./components/AuthScreen";
 import { FloatingCompanion } from "./components/FloatingCompanion";
+import { PersistentMediaDock } from "./components/PersistentMediaDock";
 import {
   ConfirmationActionDialog,
   CosmicBackdrop,
@@ -92,7 +89,6 @@ const MikasaShell: React.FC = () => {
     updateFloatingOptIn,
   } = useWorkspace();
 
-  const { status: mediaStatus, togglePlayPause, stopPlayback } = useMediaPlayback();
   const [currentRoute, setCurrentRoute] = useState<RouteId>("home");
   const [previousPrimaryRoute, setPreviousPrimaryRoute] = useState<RouteId>("home");
 
@@ -284,46 +280,8 @@ const MikasaShell: React.FC = () => {
 
         <main className="flex-1 min-h-0 relative">{renderScreen()}</main>
 
-        {/* Background Media Mini-Bar */}
-        {mediaStatus.active && currentRoute !== "media" && (
-          <div className="shrink-0 bg-[#131D33]/95 border-t border-[#2B3B5E] px-4 py-2 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("media")}
-              className="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
-            >
-              <Music className="w-4 h-4 text-[#38BDF8] shrink-0" />
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-[#F8FAFC] truncate">
-                  {mediaStatus.title}
-                </div>
-                <div className="font-mono-label text-[10px] text-[#A3B3C9]">
-                  {mediaStatus.isPlaying ? "Playing in background" : "Paused"}
-                </div>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={togglePlayPause}
-              className="p-2 rounded-xl bg-[#0D1424] border border-[#2B3B5E] text-[#38BDF8] cursor-pointer"
-              aria-label={mediaStatus.isPlaying ? "Pause media" : "Play media"}
-            >
-              {mediaStatus.isPlaying ? (
-                <Pause className="w-4 h-4" />
-              ) : (
-                <Play className="w-4 h-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={stopPlayback}
-              className="p-2 rounded-xl bg-[#0D1424] border border-[#2B3B5E] text-[#EF4444] cursor-pointer"
-              aria-label="Stop media"
-            >
-              <Square className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+        {/* Persistent Floating & Background Video/YouTube Engine */}
+        <PersistentMediaDock currentRoute={currentRoute} onNavigate={navigate} />
 
         {/* Mobile Bottom Navigation */}
         <nav className="flex md:hidden shrink-0 bg-[#080D1A]/95 border-t border-[#2B3B5E]/80 px-1 py-1.5">

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   BookmarkPlus,
+  Bot,
   Image as ImageIcon,
   MessageSquarePlus,
   Mic,
@@ -18,15 +20,19 @@ import {
   companionAccentColor,
   companionAvatarPath,
 } from "../components/MikasaComponents";
+import { AnimatedCharacterFace } from "../components/AnimatedCharacterFace";
 import { useWorkspace } from "../context/WorkspaceContext";
 
 export const ChatScreen: React.FC = () => {
   const {
     activeCompanion,
+    activeModel,
+    aiServerStatus,
     conversations,
     activeConversationId,
     messages,
     aiStreamState,
+    agiState,
     voiceStatus,
     autoSpeakChat,
     setAutoSpeakChat,
@@ -35,6 +41,7 @@ export const ChatScreen: React.FC = () => {
     startNewConversation,
     deleteConversation,
     sendChatMessage,
+    runAgiGoal,
     speakAloud,
     stopVoiceSpeaking,
     startVoiceListening,
@@ -44,6 +51,7 @@ export const ChatScreen: React.FC = () => {
   } = useWorkspace();
 
   const [inputText, setInputText] = useState("");
+  const [agiMode, setAgiMode] = useState(false);
   const [selectedImage, setSelectedImage] = useState<{
     dataUrl: string;
     base64: string;
@@ -91,12 +99,16 @@ export const ChatScreen: React.FC = () => {
   };
 
   const handleSend = () => {
-    if (aiStreamState.isStreaming) return;
+    if (aiStreamState.isStreaming || agiState.isRunning) return;
     if (!inputText.trim() && !selectedImage) return;
     const text = inputText;
     const img = selectedImage;
     setInputText("");
     setSelectedImage(null);
+    if (agiMode && !img && text.trim()) {
+      void runAgiGoal(text, autoSpeakChat);
+      return;
+    }
     void sendChatMessage({
       userText: text,
       attachmentDataUrl: img?.dataUrl || null,
@@ -108,6 +120,11 @@ export const ChatScreen: React.FC = () => {
     });
   };
 
+  const needsGeminiKey =
+    aiServerStatus.checked &&
+    !aiServerStatus.geminiConfigured &&
+    activeModel.provider === "gemini";
+
   return (
     <CosmicBackdrop accentColor={activeAccent} className="flex flex-col h-full">
       {/* Companion Header + Switcher */}
@@ -118,11 +135,12 @@ export const ChatScreen: React.FC = () => {
         <div className="mx-auto max-w-4xl space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <img
-                src={companionAvatarPath(activeCompanion.id)}
-                alt={activeCompanion.name}
-                className="w-11 h-11 rounded-full object-cover"
-                style={{ border: `2px solid ${activeAccent}` }}
+              <AnimatedCharacterFace
+                companion={activeCompanion}
+                emotion={aiStreamState.emotion}
+                isSpeaking={voiceStatus.speaking}
+                isListening={voiceStatus.listening}
+                size={46}
               />
               <div>
                 <div className="text-base font-semibold text-[#F8FAFC]">
@@ -134,7 +152,7 @@ export const ChatScreen: React.FC = () => {
                     className="font-mono-label text-[10px]"
                     style={{ color: activeAccent }}
                   >
-                    {aiStreamState.emotion} · {activeCompanion.gender}
+                    {aiStreamState.emotion} · {activeModel.name}
                   </span>
                 </div>
               </div>
@@ -235,6 +253,54 @@ export const ChatScreen: React.FC = () => {
       {/* Messages Feed */}
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto max-w-4xl space-y-3">
+          {needsGeminiKey && (
+            <GlassCard accentColor="#F59E0B" className="!p-3">
+              <div className="flex items-start gap-2.5 text-xs">
+                <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold text-[#FCD34D]">
+                    AI API Required for Replies
+                  </div>
+                  <p className="text-[#A3B3C9]">
+                    Server <code>GEMINI_API_KEY</code> is not configured yet. Add your key in{" "}
+                    <strong className="text-[#F8FAFC]">Settings &gt; Secrets</strong>, or activate a local/custom OpenAI-compatible model endpoint in the Admin Panel.
+                  </p>
+                </div>
+              </div>
+            </GlassCard>
+          )}
+
+          {agiState.plan && (
+            <GlassCard accentColor="#8B5CF6" className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#C4B5FD]">
+                  <Bot className="w-4 h-4" />
+                  AGI Autonomous Mission · {agiState.plan.goal}
+                </div>
+                <span className="font-mono-label text-[10px] text-[#10B981]">
+                  {agiState.isRunning ? "EXECUTING" : "COMPLETED"}
+                </span>
+              </div>
+              <p className="text-xs text-[#A3B3C9]">{agiState.plan.reasoningTrace}</p>
+              <div className="space-y-1">
+                {agiState.plan.steps.map((st) => (
+                  <div
+                    key={st.id}
+                    className="rounded-xl bg-[#04070E] border border-[#2B3B5E] px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
+                  >
+                    <span className="text-[#F8FAFC] truncate">{st.title}</span>
+                    <span className="font-mono-label text-[10px] text-[#38BDF8] shrink-0">
+                      {st.status.toUpperCase()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {!agiState.isRunning && (
+                <p className="text-xs text-[#10B981]">{agiState.plan.finalBriefing}</p>
+              )}
+            </GlassCard>
+          )}
+
           {messages.length === 0 && !aiStreamState.isStreaming && (
             <div className="space-y-4">
               <EmptyStateCard
@@ -419,9 +485,23 @@ export const ChatScreen: React.FC = () => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               aria-label="Pick photo"
-              className="w-12 h-12 rounded-full bg-[#192642] border border-[#2B3B5E] flex items-center justify-center text-[#38BDF8] hover:border-[#38BDF8] transition-colors cursor-pointer shrink-0"
+              className="w-11 h-11 rounded-full bg-[#192642] border border-[#2B3B5E] flex items-center justify-center text-[#38BDF8] hover:border-[#38BDF8] transition-colors cursor-pointer shrink-0"
             >
               <ImageIcon className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAgiMode((prev) => !prev)}
+              title="Toggle AGI Autonomous Mission mode"
+              className={`h-11 px-3 rounded-2xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
+                agiMode
+                  ? "bg-[#8B5CF6]/25 border-[#8B5CF6] text-[#C4B5FD]"
+                  : "bg-[#192642] border-[#2B3B5E] text-[#A3B3C9] hover:text-[#F8FAFC]"
+              }`}
+            >
+              <Bot className="w-4 h-4" />
+              <span className="hidden sm:inline">{agiMode ? "AGI Mode" : "Chat"}</span>
             </button>
 
             <input
@@ -437,9 +517,11 @@ export const ChatScreen: React.FC = () => {
               placeholder={
                 voiceStatus.listening
                   ? voiceStatus.partialTranscript || "Listening... speak now"
-                  : `Message or speak to ${activeCompanion.name}...`
+                  : agiMode
+                    ? "Enter a complex goal for AGI autonomous execution..."
+                    : `Message or speak to ${activeCompanion.name}...`
               }
-              className="flex-1 h-12 rounded-2xl bg-[#080D1A] border border-[#2B3B5E] px-4 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#38BDF8]"
+              className="flex-1 h-11 rounded-2xl bg-[#080D1A] border border-[#2B3B5E] px-4 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#38BDF8]"
             />
 
             <button
@@ -449,7 +531,7 @@ export const ChatScreen: React.FC = () => {
               }
               aria-label={voiceStatus.listening ? "Stop voice input" : "Speak voice message"}
               title={voiceStatus.listening ? "Stop Listening" : "Speak with Voice"}
-              className={`w-12 h-12 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 border ${
+              className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 border ${
                 voiceStatus.listening
                   ? "bg-[#F43F5E] border-[#F43F5E] text-white animate-pulse"
                   : "bg-[#192642] border-[#2B3B5E] text-[#38BDF8] hover:border-[#38BDF8]"
@@ -460,11 +542,11 @@ export const ChatScreen: React.FC = () => {
 
             <button
               type="button"
-              disabled={aiStreamState.isStreaming}
+              disabled={aiStreamState.isStreaming || agiState.isRunning}
               onClick={handleSend}
               aria-label="Send"
-              className="w-12 h-12 rounded-full flex items-center justify-center text-[#04070E] disabled:opacity-50 hover:brightness-110 transition-all cursor-pointer shrink-0"
-              style={{ backgroundColor: activeAccent }}
+              className="w-11 h-11 rounded-full flex items-center justify-center text-[#04070E] disabled:opacity-50 hover:brightness-110 transition-all cursor-pointer shrink-0"
+              style={{ backgroundColor: agiMode ? "#8B5CF6" : activeAccent }}
             >
               <Send className="w-5 h-5" />
             </button>

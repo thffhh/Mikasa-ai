@@ -10,6 +10,8 @@ import React, {
 import {
   type ActionLog,
   type AdminConfig,
+  type AgiExecutionStep,
+  type AgiMissionPlan,
   type AuditLog,
   type AuthUser,
   type CharacterProfile,
@@ -17,7 +19,9 @@ import {
   type CompanionEmotion,
   type CompanionMemory,
   type Conversation,
+  type CustomVoiceProfile,
   DEFAULT_COMPANIONS,
+  DEFAULT_REGISTERED_MODELS,
   type DeviceTelemetry,
   type DiscoveredDeviceApp,
   type GitHubRepoResult,
@@ -25,6 +29,7 @@ import {
   type MediaHistoryItem,
   type ParsedDeviceCommand,
   type PendingConfirmationAction,
+  type RegisteredAiModel,
   type RouteId,
   type UserProfile,
   type UserProject,
@@ -39,19 +44,24 @@ import {
   getSpeechRecognitionCtor,
   launchExternalUrl,
   openSmsComposer,
+  playCustomAudioClip,
   speakText,
   stopSpeaking,
   unlockAudioTts,
   type VoiceStatus,
 } from "../services/deviceEngine";
 import {
+  type AiServerStatus,
   analyzeDocumentText,
   analyzeImageWithPrompt,
+  fetchAiServerStatus,
+  generateAgiMissionPlan,
   inferEmotion,
   parseNaturalCommand,
   runLiveResearch,
   streamCompanionReply,
   summarizeMediaTopic,
+  testAiModelConnection,
 } from "../services/aiClient";
 
 export interface AiStreamUiState {
@@ -92,8 +102,16 @@ interface PersistedUserData {
   libraryItems: LibraryItem[];
 }
 
+export interface AgiMissionUiState {
+  isRunning: boolean;
+  plan: AgiMissionPlan | null;
+  error: string | null;
+}
+
 interface PersistedGlobalData {
   characters: CharacterProfile[];
+  customVoices: CustomVoiceProfile[];
+  registeredModels: RegisteredAiModel[];
   adminConfig: AdminConfig;
   auditLogs: AuditLog[];
 }
@@ -142,6 +160,38 @@ function createInitialUserData(user: AuthUser): PersistedUserData {
   };
 }
 
+function defaultCustomVoices(): CustomVoiceProfile[] {
+  const ts = nowIso();
+  return [
+    {
+      id: "voice_mikasa_soft",
+      name: "Mikasa Natural Soft",
+      languageTag: "en-US",
+      browserVoiceURI: "",
+      pitch: 1.12,
+      rate: 1.0,
+      samplePhrase: "Hello, I am Mikasa. Your workspace is organized and ready.",
+      audioClipDataUrl: null,
+      audioClipName: null,
+      createdAt: ts,
+      updatedAt: ts,
+    },
+    {
+      id: "voice_eren_tactical",
+      name: "Eren Deep Tactical",
+      languageTag: "en-US",
+      browserVoiceURI: "",
+      pitch: 0.85,
+      rate: 1.04,
+      samplePhrase: "Eren online. Tell me the objective and let us execute.",
+      audioClipDataUrl: null,
+      audioClipName: null,
+      createdAt: ts,
+      updatedAt: ts,
+    },
+  ];
+}
+
 function loadGlobalData(): PersistedGlobalData {
   try {
     const raw = localStorage.getItem(GLOBAL_KEY);
@@ -152,15 +202,25 @@ function loadGlobalData(): PersistedGlobalData {
           parsed.characters && parsed.characters.length > 0
             ? parsed.characters
             : [DEFAULT_COMPANIONS.mikasa, DEFAULT_COMPANIONS.eren],
+        customVoices:
+          parsed.customVoices && parsed.customVoices.length > 0
+            ? parsed.customVoices
+            : defaultCustomVoices(),
+        registeredModels:
+          parsed.registeredModels && parsed.registeredModels.length > 0
+            ? parsed.registeredModels
+            : DEFAULT_REGISTERED_MODELS,
         adminConfig: parsed.adminConfig || {
           id: "global",
           defaultModel: "gemini-4-hydrogen",
+          activeModelId: "model_gemini_4_hydrogen",
           fastModel: "gemini-3.1-flash-lite",
           reasoningModel: "gemini-4-hydrogen",
           youtubeEnabled: true,
           virtualWebEnabled: true,
           floatingModeAllowed: true,
           voiceEnabled: true,
+          agiAutonomyEnabled: true,
           maintenanceMode: false,
           updatedBy: "system",
         },
@@ -172,15 +232,19 @@ function loadGlobalData(): PersistedGlobalData {
   }
   return {
     characters: [DEFAULT_COMPANIONS.mikasa, DEFAULT_COMPANIONS.eren],
+    customVoices: defaultCustomVoices(),
+    registeredModels: DEFAULT_REGISTERED_MODELS,
     adminConfig: {
       id: "global",
       defaultModel: "gemini-4-hydrogen",
+      activeModelId: "model_gemini_4_hydrogen",
       fastModel: "gemini-3.1-flash-lite",
       reasoningModel: "gemini-4-hydrogen",
       youtubeEnabled: true,
       virtualWebEnabled: true,
       floatingModeAllowed: true,
       voiceEnabled: true,
+      agiAutonomyEnabled: true,
       maintenanceMode: false,
       updatedBy: "system",
     },
@@ -214,7 +278,19 @@ interface WorkspaceContextValue {
 
   userProfile: UserProfile | null;
   characters: CharacterProfile[];
+  customVoices: CustomVoiceProfile[];
+  registeredModels: RegisteredAiModel[];
+  activeModel: RegisteredAiModel;
   adminConfig: AdminConfig;
+  aiServerStatus: AiServerStatus;
+  refreshAiStatus: () => Promise<void>;
+  testActiveModel: (overrideModel?: RegisteredAiModel) => Promise<{
+    ok: boolean;
+    latencyMs?: number;
+    modelUsed?: string;
+    reply?: string;
+    error?: string;
+  }>;
   conversations: Conversation[];
   activeConversationId: string | null;
   messages: ChatMessage[];
@@ -233,6 +309,7 @@ interface WorkspaceContextValue {
   isScanningApps: boolean;
   deviceTelemetry: DeviceTelemetry;
   aiStreamState: AiStreamUiState;
+  agiState: AgiMissionUiState;
   researchState: ResearchUiState;
   mediaState: MediaPlayerUiState;
   pendingAction: PendingConfirmationAction | null;
@@ -337,7 +414,28 @@ interface WorkspaceContextValue {
   toggleMediaFavorite: (mediaId: string, favorite: boolean) => void;
   summarizeMediaTopic: (title: string, contextNotes: string) => Promise<void>;
 
+  runAgiGoal: (goalText: string, speakSummary?: boolean) => Promise<void>;
+  clearAgiGoal: () => void;
+
+  previewCustomVoice: (voice: {
+    phrase: string;
+    languageTag: string;
+    pitch: number;
+    rate: number;
+    browserVoiceURI?: string | null;
+    audioClipDataUrl?: string | null;
+  }) => Promise<void>;
   adminSaveCharacter: (char: Omit<CharacterProfile, "id"> & { id?: string }) => void;
+  adminSaveCustomVoice: (
+    voice: Omit<CustomVoiceProfile, "id" | "createdAt" | "updatedAt"> & { id?: string }
+  ) => CustomVoiceProfile | null;
+  adminDeleteCustomVoice: (voiceId: string) => void;
+  adminAssignVoiceToCharacter: (voiceId: string, characterId: string) => void;
+  adminSaveModel: (
+    model: Omit<RegisteredAiModel, "id" | "createdAt" | "updatedAt"> & { id?: string }
+  ) => RegisteredAiModel | null;
+  adminDeleteModel: (modelId: string) => void;
+  adminSelectActiveModel: (modelId: string) => void;
   adminSaveConfig: (config: AdminConfig) => void;
 }
 
@@ -384,6 +482,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     streamingText: "",
     errorMessage: null,
     emotion: "Calm",
+  });
+  const [agiState, setAgiState] = useState<AgiMissionUiState>({
+    isRunning: false,
+    plan: null,
+    error: null,
+  });
+  const [aiServerStatus, setAiServerStatus] = useState<AiServerStatus>({
+    checked: false,
+    geminiConfigured: false,
+    customLlmKeyConfigured: false,
+    defaultGeminiModel: "gemini-4-hydrogen",
   });
   const [researchState, setResearchState] = useState<ResearchUiState>({
     isLoading: false,
@@ -458,9 +567,41 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setIsScanningApps(false);
   }, []);
 
+  const refreshAiStatus = useCallback(async () => {
+    const status = await fetchAiServerStatus();
+    setAiServerStatus(status);
+  }, []);
+
   useEffect(() => {
     void refreshDeviceState();
-  }, [refreshDeviceState]);
+    void refreshAiStatus();
+  }, [refreshAiStatus, refreshDeviceState]);
+
+  const activeModel = useMemo(() => {
+    const models = globalData.registeredModels.length
+      ? globalData.registeredModels
+      : DEFAULT_REGISTERED_MODELS;
+    const byId = globalData.adminConfig.activeModelId
+      ? models.find((m) => m.id === globalData.adminConfig.activeModelId && m.enabled)
+      : undefined;
+    if (byId) return byId;
+    const byModelId = models.find(
+      (m) => m.modelId === globalData.adminConfig.defaultModel && m.enabled
+    );
+    return byModelId || models.find((m) => m.enabled) || models[0];
+  }, [
+    globalData.adminConfig.activeModelId,
+    globalData.adminConfig.defaultModel,
+    globalData.registeredModels,
+  ]);
+
+  const testActiveModel = useCallback(
+    async (overrideModel?: RegisteredAiModel) => {
+      const target = overrideModel || activeModel;
+      return testAiModelConnection(target.modelId, target);
+    },
+    [activeModel]
+  );
 
   const signInWithGoogle = useCallback((asAdmin = true) => {
     const user: AuthUser = {
@@ -836,7 +977,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!topic.trim()) return;
       setResearchState({
         isLoading: true,
-        stepLabel: "Step 1/2 · Querying live GitHub repositories & synthesizing...",
+        stepLabel: `Step 1/2 · Querying live GitHub repositories with ${activeModel.name}...`,
         repos: [],
         briefing: "",
         error: null,
@@ -845,7 +986,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const result = await runLiveResearch({
           companion: activeCompanion,
           topic,
-          modelName: globalData.adminConfig.defaultModel,
+          modelName: activeModel.modelId,
+          modelConfig: activeModel,
         });
         setResearchState({
           isLoading: false,
@@ -862,18 +1004,25 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }));
       }
     },
-    [activeCompanion, globalData.adminConfig.defaultModel]
+    [activeCompanion, activeModel]
   );
 
   const speakAloud = useCallback(
     (text: string, langOverride?: string, autoResumeAfter = false) => {
-      const lang = langOverride || userData?.profile.preferredLanguage || "en-US";
+      const preset = activeCompanion.voicePresetId
+        ? globalData.customVoices.find((v) => v.id === activeCompanion.voicePresetId)
+        : undefined;
+      const lang = langOverride || preset?.languageTag || userData?.profile.preferredLanguage || "en-US";
+      const pitch = preset?.pitch ?? activeCompanion.voicePitch;
+      const rate = preset?.rate ?? activeCompanion.voiceRate;
+      const preferredURI = preset?.browserVoiceURI || activeCompanion.voiceName || null;
+
       manualStopRef.current = false;
       speakText(
         text,
         lang,
-        activeCompanion.voicePitch,
-        activeCompanion.voiceRate,
+        pitch,
+        rate,
         () => setVoiceStatus((prev) => ({ ...prev, speaking: true, error: null })),
         () => {
           setVoiceStatus((prev) => ({ ...prev, speaking: false }));
@@ -886,13 +1035,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           }
         },
         (err) => setVoiceStatus((prev) => ({ ...prev, speaking: false, error: err })),
-        activeCompanion.gender
+        activeCompanion.gender,
+        preferredURI
       );
     },
     [
       activeCompanion.gender,
+      activeCompanion.voiceName,
       activeCompanion.voicePitch,
+      activeCompanion.voicePresetId,
       activeCompanion.voiceRate,
+      globalData.customVoices,
       userData?.profile.preferredLanguage,
     ]
   );
@@ -1163,7 +1316,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!trimmed && !attachmentBase64) return;
 
       const companion = activeCompanion;
-      const config = globalData.adminConfig;
       const ts = nowIso();
 
       let convId = activeConversationId;
@@ -1240,7 +1392,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             base64Data: attachmentBase64,
             mimeType: attachmentMimeType || "image/jpeg",
             promptText: trimmed,
-            modelName: config.defaultModel,
+            modelName: activeModel.modelId,
+            modelConfig: activeModel,
           });
           const emotion = inferEmotion(reply, companion);
           const aiMsg: ChatMessage = {
@@ -1270,7 +1423,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           return;
         }
 
-        const parsed = await parseNaturalCommand(trimmed);
+        const parsed = await parseNaturalCommand(trimmed, activeModel);
         const toolSummaryNote = await handleParsedToolCommand(parsed, trimmed, companion);
 
         const t = await collectDeviceTelemetry();
@@ -1296,7 +1449,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           historyPairs,
           memories: userData.memories,
           deviceSummary: deviceDesc,
-          modelName: config.defaultModel,
+          modelName: activeModel.modelId,
+          modelConfig: activeModel,
           voiceMode: voiceMode || shouldSpeak,
           onChunk: (accumulated) => {
             setAiStreamState({
@@ -1360,8 +1514,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [
       activeCompanion,
       activeConversationId,
+      activeModel,
       authUser,
-      globalData.adminConfig,
       handleParsedToolCommand,
       speakAloud,
       userData,
@@ -1650,7 +1804,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           base64Data,
           mimeType,
           promptText: prompt,
-          modelName: globalData.adminConfig.defaultModel,
+          modelName: activeModel.modelId,
+          modelConfig: activeModel,
         });
         const ts = nowIso();
         const item: LibraryItem = {
@@ -1671,7 +1826,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setStatusBanner(err instanceof Error ? err.message : "Image analysis failed.");
       }
     },
-    [activeCompanion, authUser, globalData.adminConfig.defaultModel]
+    [activeCompanion, activeModel, authUser]
   );
 
   const analyzeAndSaveDocument = useCallback(
@@ -1685,7 +1840,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           fileName: title,
           fileContent: content,
           taskPrompt: prompt,
-          modelName: globalData.adminConfig.defaultModel,
+          modelName: activeModel.modelId,
+          modelConfig: activeModel,
         });
         const ts = nowIso();
         const item: LibraryItem = {
@@ -1706,7 +1862,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setStatusBanner(err instanceof Error ? err.message : "Document analysis failed.");
       }
     },
-    [activeCompanion, authUser, globalData.adminConfig.defaultModel]
+    [activeCompanion, activeModel, authUser]
   );
 
   const deleteLibraryItem = useCallback((itemId: string) => {
@@ -1773,7 +1929,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           companion: activeCompanion,
           title,
           contextNotes,
-          modelName: globalData.adminConfig.defaultModel,
+          modelName: activeModel.modelId,
+          modelConfig: activeModel,
         });
         setMediaState((prev) => ({ ...prev, isSummarizing: false, aiSummary: summary }));
       } catch (err) {
@@ -1784,7 +1941,137 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }));
       }
     },
-    [activeCompanion, globalData.adminConfig.defaultModel]
+    [activeCompanion, activeModel]
+  );
+
+  const clearAgiGoal = useCallback(() => {
+    setAgiState({ isRunning: false, plan: null, error: null });
+  }, []);
+
+  const runAgiGoal = useCallback(
+    async (goalText: string, speakSummary = false) => {
+      const clean = goalText.trim();
+      if (!clean || !authUser) return;
+
+      setAgiState({ isRunning: true, plan: null, error: null });
+      setAiStreamState((prev) => ({ ...prev, emotion: "Thinking" }));
+
+      try {
+        const t = await collectDeviceTelemetry();
+        setDeviceTelemetry(t);
+        const deviceDesc = `${t.osVersion} (${t.cpuCores} cores), Battery ${t.batteryPercent}%, RAM ${t.availableRamMb}/${t.totalRamMb} MB`;
+
+        const plan = await generateAgiMissionPlan({
+          companion: activeCompanion,
+          goal: clean,
+          deviceSummary: deviceDesc,
+          modelName: activeModel.modelId,
+          modelConfig: activeModel,
+        });
+
+        setAgiState({ isRunning: true, plan, error: null });
+
+        const executedSteps: AgiExecutionStep[] = [...plan.steps];
+        for (let i = 0; i < executedSteps.length; i++) {
+          executedSteps[i] = { ...executedSteps[i], status: "running" };
+          setAgiState({
+            isRunning: true,
+            plan: { ...plan, steps: [...executedSteps] },
+            error: null,
+          });
+
+          const step = executedSteps[i];
+          try {
+            let output = "";
+            if (step.actionType === "create_project") {
+              createProject(step.targetQuery || step.title, step.detail || clean);
+              output = `Created project "${step.targetQuery || step.title}"`;
+            } else if (step.actionType === "create_task") {
+              addTask(step.targetQuery || step.title, step.detail || `AGI step for: ${clean}`, "HIGH");
+              output = `Added task "${step.targetQuery || step.title}"`;
+            } else if (step.actionType === "create_memory") {
+              addMemory(
+                activeCompanion.id,
+                step.targetQuery || step.title,
+                step.detail || clean,
+                "AGI Engine"
+              );
+              output = `Stored memory "${step.targetQuery || step.title}"`;
+            } else if (step.actionType === "open_window") {
+              const rawWin = step.targetQuery.toUpperCase();
+              const winType: WindowType =
+                rawWin === "NOTES" ||
+                rawWin === "CALCULATOR" ||
+                rawWin === "AI_CHAT" ||
+                rawWin === "FILE_VIEWER" ||
+                rawWin === "YOUTUBE"
+                  ? (rawWin as WindowType)
+                  : "BROWSER";
+              openWindow(
+                step.title,
+                winType,
+                null,
+                winType === "BROWSER" ? "https://en.wikipedia.org/wiki/Artificial_general_intelligence" : null,
+                winType === "NOTES" ? `${clean}\n\n${step.detail}` : null
+              );
+              output = `Opened ${winType} window in Spatial Workspace`;
+            } else if (step.actionType === "youtube_search") {
+              setYouTubeQuery(step.targetQuery || clean);
+              output = `Prepared YouTube search "${step.targetQuery || clean}"`;
+            } else if (step.actionType === "github_research") {
+              void runResearchBriefing(step.targetQuery || clean);
+              output = `Started live GitHub + AI research for "${step.targetQuery || clean}"`;
+            } else {
+              output = step.detail || `Synthesized insight for ${step.title}`;
+            }
+
+            logDeviceAction(
+              activeCompanion.id,
+              clean,
+              `agi_${step.actionType}`,
+              "EXECUTED",
+              output
+            );
+            executedSteps[i] = { ...step, status: "done", output };
+          } catch (stepErr) {
+            executedSteps[i] = {
+              ...step,
+              status: "failed",
+              output: stepErr instanceof Error ? stepErr.message : "Step execution error",
+            };
+          }
+
+          setAgiState({
+            isRunning: i < executedSteps.length - 1,
+            plan: { ...plan, steps: [...executedSteps] },
+            error: null,
+          });
+        }
+
+        setAiStreamState((prev) => ({ ...prev, emotion: "Happy" }));
+        setStatusBanner(`AGI Mission complete: ${executedSteps.length} autonomous steps executed.`);
+        if (speakSummary && plan.finalBriefing) {
+          speakAloud(plan.finalBriefing);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "AGI Mission failed.";
+        setAgiState({ isRunning: false, plan: null, error: msg });
+        setAiStreamState((prev) => ({ ...prev, emotion: "Analytical" }));
+      }
+    },
+    [
+      activeCompanion,
+      activeModel,
+      addMemory,
+      addTask,
+      authUser,
+      createProject,
+      logDeviceAction,
+      openWindow,
+      runResearchBriefing,
+      setYouTubeQuery,
+      speakAloud,
+    ]
   );
 
   const adminSaveCharacter = useCallback(
@@ -1824,6 +2111,288 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [authUser]
   );
 
+  const previewCustomVoice = useCallback(
+    async ({
+      phrase,
+      languageTag,
+      pitch,
+      rate,
+      browserVoiceURI,
+      audioClipDataUrl,
+    }: {
+      phrase: string;
+      languageTag: string;
+      pitch: number;
+      rate: number;
+      browserVoiceURI?: string | null;
+      audioClipDataUrl?: string | null;
+    }) => {
+      unlockAudioTts();
+      if (audioClipDataUrl) {
+        await playCustomAudioClip(audioClipDataUrl);
+      }
+      if (phrase.trim()) {
+        speakText(
+          phrase,
+          languageTag,
+          pitch,
+          rate,
+          () => setVoiceStatus((prev) => ({ ...prev, speaking: true, error: null })),
+          () => setVoiceStatus((prev) => ({ ...prev, speaking: false })),
+          (err) => setVoiceStatus((prev) => ({ ...prev, speaking: false, error: err })),
+          activeCompanion.gender,
+          browserVoiceURI
+        );
+      }
+    },
+    [activeCompanion.gender]
+  );
+
+  const adminSaveCustomVoice = useCallback(
+    (
+      voice: Omit<CustomVoiceProfile, "id" | "createdAt" | "updatedAt"> & { id?: string }
+    ): CustomVoiceProfile | null => {
+      if (!authUser?.isAdmin || !voice.name.trim()) return null;
+      const ts = nowIso();
+      const docId =
+        voice.id?.trim() ||
+        `voice_${voice.name.toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 48)}_${Date.now()
+          .toString()
+          .slice(-4)}`;
+      let savedProfile: CustomVoiceProfile | null = null;
+      setGlobalData((prev) => {
+        const existing = prev.customVoices.find((v) => v.id === docId);
+        savedProfile = {
+          ...voice,
+          id: docId,
+          name: voice.name.trim(),
+          createdAt: existing?.createdAt || ts,
+          updatedAt: ts,
+        };
+        const nextVoices = existing
+          ? prev.customVoices.map((v) => (v.id === docId ? savedProfile! : v))
+          : [savedProfile, ...prev.customVoices];
+        const nextChars = prev.characters.map((ch) =>
+          ch.voicePresetId === docId
+            ? {
+                ...ch,
+                voicePitch: savedProfile!.pitch,
+                voiceRate: savedProfile!.rate,
+                voiceName: savedProfile!.browserVoiceURI || null,
+                customAudioClipDataUrl: savedProfile!.audioClipDataUrl || null,
+                updatedAt: ts,
+              }
+            : ch
+        );
+        const audit: AuditLog = {
+          id: makeId("aud"),
+          actorUid: authUser.uid,
+          actorEmail: authUser.email,
+          action: "SAVE_CUSTOM_VOICE",
+          target: savedProfile.name,
+          createdAt: ts,
+        };
+        return {
+          ...prev,
+          customVoices: nextVoices,
+          characters: nextChars,
+          auditLogs: [audit, ...prev.auditLogs].slice(0, 50),
+        };
+      });
+      setStatusBanner(`Custom voice '${voice.name.trim()}' saved.`);
+      return savedProfile;
+    },
+    [authUser]
+  );
+
+  const adminDeleteCustomVoice = useCallback(
+    (voiceId: string) => {
+      if (!authUser?.isAdmin) return;
+      const ts = nowIso();
+      setGlobalData((prev) => {
+        const target = prev.customVoices.find((v) => v.id === voiceId);
+        const audit: AuditLog = {
+          id: makeId("aud"),
+          actorUid: authUser.uid,
+          actorEmail: authUser.email,
+          action: "DELETE_CUSTOM_VOICE",
+          target: target?.name || voiceId,
+          createdAt: ts,
+        };
+        return {
+          ...prev,
+          customVoices: prev.customVoices.filter((v) => v.id !== voiceId),
+          characters: prev.characters.map((c) =>
+            c.voicePresetId === voiceId ? { ...c, voicePresetId: null } : c
+          ),
+          auditLogs: [audit, ...prev.auditLogs].slice(0, 50),
+        };
+      });
+      setStatusBanner("Custom voice removed.");
+    },
+    [authUser]
+  );
+
+  const adminAssignVoiceToCharacter = useCallback(
+    (voiceId: string, characterId: string) => {
+      if (!authUser?.isAdmin) return;
+      const ts = nowIso();
+      let voiceNameLabel = voiceId;
+      let charNameLabel = characterId;
+      setGlobalData((prev) => {
+        const voice = prev.customVoices.find((v) => v.id === voiceId);
+        const char = prev.characters.find((c) => c.id === characterId);
+        if (!voice || !char) return prev;
+        voiceNameLabel = voice.name;
+        charNameLabel = char.name;
+        const audit: AuditLog = {
+          id: makeId("aud"),
+          actorUid: authUser.uid,
+          actorEmail: authUser.email,
+          action: "ASSIGN_CUSTOM_VOICE",
+          target: `${voice.name} -> ${char.name}`,
+          createdAt: ts,
+        };
+        return {
+          ...prev,
+          characters: prev.characters.map((c) =>
+            c.id === characterId
+              ? {
+                  ...c,
+                  voicePresetId: voice.id,
+                  voicePitch: voice.pitch,
+                  voiceRate: voice.rate,
+                  voiceName: voice.browserVoiceURI || null,
+                  customAudioClipDataUrl: voice.audioClipDataUrl || null,
+                  updatedAt: ts,
+                }
+              : c
+          ),
+          auditLogs: [audit, ...prev.auditLogs].slice(0, 50),
+        };
+      });
+      setStatusBanner(`Assigned '${voiceNameLabel}' to ${charNameLabel}.`);
+    },
+    [authUser]
+  );
+
+  const adminSaveModel = useCallback(
+    (
+      model: Omit<RegisteredAiModel, "id" | "createdAt" | "updatedAt"> & { id?: string }
+    ): RegisteredAiModel | null => {
+      if (!authUser?.isAdmin || !model.name.trim() || !model.modelId.trim()) return null;
+      const ts = nowIso();
+      const docId =
+        model.id?.trim() ||
+        `model_${model.modelId.toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 48)}_${Date.now()
+          .toString()
+          .slice(-4)}`;
+      const existing = globalData.registeredModels.find((m) => m.id === docId);
+      const savedModel: RegisteredAiModel = {
+        ...model,
+        id: docId,
+        name: model.name.trim(),
+        modelId: model.modelId.trim(),
+        endpointUrl: model.endpointUrl?.trim() || undefined,
+        createdAt: existing?.createdAt || ts,
+        updatedAt: ts,
+      };
+      setGlobalData((prev) => {
+        const prevExisting = prev.registeredModels.some((m) => m.id === docId);
+        const nextModels = prevExisting
+          ? prev.registeredModels.map((m) => (m.id === docId ? savedModel : m))
+          : [savedModel, ...prev.registeredModels];
+        const audit: AuditLog = {
+          id: makeId("aud"),
+          actorUid: authUser.uid,
+          actorEmail: authUser.email,
+          action: "SAVE_AI_MODEL",
+          target: `${savedModel.name} (${savedModel.modelId})`,
+          createdAt: ts,
+        };
+        return {
+          ...prev,
+          registeredModels: nextModels,
+          auditLogs: [audit, ...prev.auditLogs].slice(0, 50),
+        };
+      });
+      setStatusBanner(`AI model '${model.name.trim()}' saved to Model Studio.`);
+      return savedModel;
+    },
+    [authUser, globalData.registeredModels]
+  );
+
+  const adminDeleteModel = useCallback(
+    (modelId: string) => {
+      if (!authUser?.isAdmin) return;
+      const ts = nowIso();
+      setGlobalData((prev) => {
+        if (prev.registeredModels.length <= 1) return prev;
+        const target = prev.registeredModels.find((m) => m.id === modelId);
+        const remaining = prev.registeredModels.filter((m) => m.id !== modelId);
+        const nextActive =
+          prev.adminConfig.activeModelId === modelId ? remaining[0] : undefined;
+        const audit: AuditLog = {
+          id: makeId("aud"),
+          actorUid: authUser.uid,
+          actorEmail: authUser.email,
+          action: "DELETE_AI_MODEL",
+          target: target?.name || modelId,
+          createdAt: ts,
+        };
+        return {
+          ...prev,
+          registeredModels: remaining,
+          adminConfig: nextActive
+            ? {
+                ...prev.adminConfig,
+                activeModelId: nextActive.id,
+                defaultModel: nextActive.modelId,
+                updatedAt: ts,
+              }
+            : prev.adminConfig,
+          auditLogs: [audit, ...prev.auditLogs].slice(0, 50),
+        };
+      });
+      setStatusBanner("Removed AI model from registry.");
+    },
+    [authUser]
+  );
+
+  const adminSelectActiveModel = useCallback(
+    (modelId: string) => {
+      if (!authUser?.isAdmin) return;
+      const ts = nowIso();
+      let label = modelId;
+      setGlobalData((prev) => {
+        const target = prev.registeredModels.find((m) => m.id === modelId);
+        if (!target) return prev;
+        label = target.name;
+        const audit: AuditLog = {
+          id: makeId("aud"),
+          actorUid: authUser.uid,
+          actorEmail: authUser.email,
+          action: "SET_ACTIVE_AI_MODEL",
+          target: `${target.name} (${target.modelId})`,
+          createdAt: ts,
+        };
+        return {
+          ...prev,
+          adminConfig: {
+            ...prev.adminConfig,
+            activeModelId: target.id,
+            defaultModel: target.modelId,
+            updatedBy: authUser.uid,
+            updatedAt: ts,
+          },
+          auditLogs: [audit, ...prev.auditLogs].slice(0, 50),
+        };
+      });
+      setStatusBanner(`Activated '${label}' across Chat, Voice, AGI, Research & Media.`);
+    },
+    [authUser]
+  );
+
   const adminSaveConfig = useCallback(
     (config: AdminConfig) => {
       if (!authUser?.isAdmin) return;
@@ -1859,7 +2428,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     signOut,
     userProfile: userData?.profile || null,
     characters: globalData.characters,
+    customVoices: globalData.customVoices,
+    registeredModels: globalData.registeredModels,
+    activeModel,
     adminConfig: globalData.adminConfig,
+    aiServerStatus,
+    refreshAiStatus,
+    testActiveModel,
     conversations: userData?.conversations || [],
     activeConversationId,
     messages,
@@ -1877,6 +2452,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isScanningApps,
     deviceTelemetry,
     aiStreamState,
+    agiState,
     researchState,
     mediaState,
     pendingAction,
@@ -1935,7 +2511,16 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     selectActiveMedia,
     toggleMediaFavorite,
     summarizeMediaTopic: summarizeMediaTopicAction,
+    runAgiGoal,
+    clearAgiGoal,
+    previewCustomVoice,
     adminSaveCharacter,
+    adminSaveCustomVoice,
+    adminDeleteCustomVoice,
+    adminAssignVoiceToCharacter,
+    adminSaveModel,
+    adminDeleteModel,
+    adminSelectActiveModel,
     adminSaveConfig,
   };
 

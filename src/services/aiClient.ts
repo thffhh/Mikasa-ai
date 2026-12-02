@@ -1,17 +1,110 @@
 import type {
+  AgiMissionPlan,
   CharacterProfile,
   CompanionEmotion,
   CompanionMemory,
   GitHubRepoResult,
   ParsedDeviceCommand,
+  RegisteredAiModel,
 } from "../types/models";
 
-export async function parseNaturalCommand(userInput: string): Promise<ParsedDeviceCommand> {
+export interface AiServerStatus {
+  checked: boolean;
+  geminiConfigured: boolean;
+  customLlmKeyConfigured: boolean;
+  defaultGeminiModel: string;
+}
+
+function serializeModelConfig(model?: RegisteredAiModel | null) {
+  if (!model) return undefined;
+  return {
+    provider: model.provider,
+    modelId: model.modelId,
+    endpointUrl: model.endpointUrl || "",
+  };
+}
+
+export async function fetchAiServerStatus(): Promise<AiServerStatus> {
+  try {
+    const res = await fetch("/api/ai/status");
+    if (!res.ok) {
+      return {
+        checked: true,
+        geminiConfigured: false,
+        customLlmKeyConfigured: false,
+        defaultGeminiModel: "gemini-4-hydrogen",
+      };
+    }
+    const data = (await res.json()) as {
+      geminiConfigured?: boolean;
+      customLlmKeyConfigured?: boolean;
+      defaultGeminiModel?: string;
+    };
+    return {
+      checked: true,
+      geminiConfigured: Boolean(data.geminiConfigured),
+      customLlmKeyConfigured: Boolean(data.customLlmKeyConfigured),
+      defaultGeminiModel: data.defaultGeminiModel || "gemini-4-hydrogen",
+    };
+  } catch {
+    return {
+      checked: true,
+      geminiConfigured: false,
+      customLlmKeyConfigured: false,
+      defaultGeminiModel: "gemini-4-hydrogen",
+    };
+  }
+}
+
+export async function testAiModelConnection(
+  modelName: string,
+  modelConfig?: RegisteredAiModel | null
+): Promise<{ ok: boolean; latencyMs?: number; modelUsed?: string; reply?: string; error?: string }> {
+  try {
+    const res = await fetch("/api/ai/test-model", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        modelName,
+        modelConfig: serializeModelConfig(modelConfig),
+      }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      latencyMs?: number;
+      modelUsed?: string;
+      reply?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || `HTTP ${res.status}` };
+    }
+    return {
+      ok: true,
+      latencyMs: data.latencyMs,
+      modelUsed: data.modelUsed,
+      reply: data.reply,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Failed to reach AI server.",
+    };
+  }
+}
+
+export async function parseNaturalCommand(
+  userInput: string,
+  modelConfig?: RegisteredAiModel | null
+): Promise<ParsedDeviceCommand> {
   try {
     const res = await fetch("/api/ai/parse-command", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userInput }),
+      body: JSON.stringify({
+        userInput,
+        modelConfig: serializeModelConfig(modelConfig),
+      }),
     });
     if (!res.ok) {
       return {
@@ -74,6 +167,7 @@ export async function streamCompanionReply(params: {
   memories: CompanionMemory[];
   deviceSummary: string;
   modelName: string;
+  modelConfig?: RegisteredAiModel | null;
   voiceMode?: boolean;
   onChunk: (accumulatedText: string) => void;
 }): Promise<string> {
@@ -92,6 +186,7 @@ export async function streamCompanionReply(params: {
       userPrompt: params.userPrompt,
       historyPairs: params.historyPairs,
       modelName: params.modelName,
+      modelConfig: serializeModelConfig(params.modelConfig),
     }),
   });
 
@@ -110,12 +205,12 @@ export async function streamCompanionReply(params: {
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
 
-    const lines = buffer.split("\n\n");
+    const lines = buffer.split(/\r?\n\r?\n/);
     buffer = lines.pop() ?? "";
 
     for (const block of lines) {
       const dataLine = block
-        .split("\n")
+        .split(/\r?\n/)
         .find((l) => l.startsWith("data: "));
       if (!dataLine) continue;
       const jsonStr = dataLine.slice(6).trim();
@@ -142,12 +237,38 @@ export async function streamCompanionReply(params: {
   return finalText;
 }
 
+export async function generateAgiMissionPlan(params: {
+  companion: CharacterProfile;
+  goal: string;
+  deviceSummary: string;
+  modelName: string;
+  modelConfig?: RegisteredAiModel | null;
+}): Promise<AgiMissionPlan> {
+  const res = await fetch("/api/ai/agi-plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      goal: params.goal,
+      systemInstruction: params.companion.systemPrompt,
+      deviceSummary: params.deviceSummary,
+      modelName: params.modelName,
+      modelConfig: serializeModelConfig(params.modelConfig),
+    }),
+  });
+  const data = (await res.json()) as AgiMissionPlan & { error?: string };
+  if (!res.ok || data.error) {
+    throw new Error(data.error || "AGI planner failed to decompose goal.");
+  }
+  return data;
+}
+
 export async function analyzeImageWithPrompt(params: {
   companion: CharacterProfile;
   base64Data: string;
   mimeType: string;
   promptText: string;
   modelName: string;
+  modelConfig?: RegisteredAiModel | null;
 }): Promise<string> {
   const res = await fetch("/api/ai/analyze-image", {
     method: "POST",
@@ -158,6 +279,7 @@ export async function analyzeImageWithPrompt(params: {
       prompt: params.promptText,
       systemInstruction: params.companion.systemPrompt,
       modelName: params.modelName,
+      modelConfig: serializeModelConfig(params.modelConfig),
     }),
   });
   const data = (await res.json()) as { text?: string; error?: string };
@@ -173,6 +295,7 @@ export async function analyzeDocumentText(params: {
   fileContent: string;
   taskPrompt: string;
   modelName: string;
+  modelConfig?: RegisteredAiModel | null;
 }): Promise<string> {
   const res = await fetch("/api/ai/analyze-document", {
     method: "POST",
@@ -183,6 +306,7 @@ export async function analyzeDocumentText(params: {
       taskPrompt: params.taskPrompt,
       systemInstruction: params.companion.systemPrompt,
       modelName: params.modelName,
+      modelConfig: serializeModelConfig(params.modelConfig),
     }),
   });
   const data = (await res.json()) as { text?: string; error?: string };
@@ -196,6 +320,7 @@ export async function runLiveResearch(params: {
   companion: CharacterProfile;
   topic: string;
   modelName: string;
+  modelConfig?: RegisteredAiModel | null;
 }): Promise<{ repos: GitHubRepoResult[]; briefing: string }> {
   const res = await fetch("/api/ai/research", {
     method: "POST",
@@ -204,6 +329,7 @@ export async function runLiveResearch(params: {
       topic: params.topic,
       systemInstruction: params.companion.systemPrompt,
       modelName: params.modelName,
+      modelConfig: serializeModelConfig(params.modelConfig),
     }),
   });
   const data = (await res.json()) as {
@@ -225,6 +351,7 @@ export async function summarizeMediaTopic(params: {
   title: string;
   contextNotes: string;
   modelName: string;
+  modelConfig?: RegisteredAiModel | null;
 }): Promise<string> {
   const res = await fetch("/api/ai/summarize-media", {
     method: "POST",
@@ -234,6 +361,7 @@ export async function summarizeMediaTopic(params: {
       contextNotes: params.contextNotes,
       systemInstruction: params.companion.systemPrompt,
       modelName: params.modelName,
+      modelConfig: serializeModelConfig(params.modelConfig),
     }),
   });
   const data = (await res.json()) as { text?: string; error?: string };

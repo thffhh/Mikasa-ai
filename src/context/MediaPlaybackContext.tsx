@@ -10,14 +10,38 @@ export interface BackgroundMediaStatus {
   error: string | null;
 }
 
+export interface PersistentYouTubeStatus {
+  active: boolean;
+  title: string;
+  query: string;
+  embedUrl: string;
+}
+
+export interface SlotRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export type DockDisplayMode = "floating" | "background";
+
 interface MediaPlaybackContextValue {
   status: BackgroundMediaStatus;
+  youtube: PersistentYouTubeStatus;
+  dockMode: DockDisplayMode;
+  setDockMode: (mode: DockDisplayMode) => void;
+  youtubeSlotRect: SlotRect | null;
+  setYouTubeSlotRect: (rect: SlotRect | null) => void;
   playMedia: (uri: string, title: string, sourceType: "MEDIA3_LOCAL" | "MEDIA3_REMOTE") => void;
   togglePlayPause: () => void;
   stopPlayback: () => void;
   setPlaybackRate: (rate: number) => void;
   attachVideoHost: (host: HTMLDivElement | null) => void;
+  requestPictureInPicture: () => Promise<void>;
   clearError: () => void;
+  playYouTube: (embedUrl: string, title: string, query: string) => void;
+  stopYouTube: () => void;
 }
 
 const DEFAULT_SAMPLE_URI =
@@ -27,9 +51,13 @@ const DEFAULT_SAMPLE_TITLE = "Sample Authorized Stream (For Bigger Blazes)";
 const MediaPlaybackContext = createContext<MediaPlaybackContextValue | null>(null);
 
 export const MediaPlaybackProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const hiddenDockRef = useRef<HTMLDivElement | null>(null);
+  const keepaliveDockRef = useRef<HTMLDivElement | null>(null);
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const activeHostRef = useRef<HTMLDivElement | null>(null);
+  const statusRef = useRef<BackgroundMediaStatus | null>(null);
+
+  const [dockMode, setDockMode] = useState<DockDisplayMode>("floating");
+  const [youtubeSlotRect, setYouTubeSlotRect] = useState<SlotRect | null>(null);
 
   const [status, setStatus] = useState<BackgroundMediaStatus>({
     active: false,
@@ -41,19 +69,32 @@ export const MediaPlaybackProvider: React.FC<{ children: React.ReactNode }> = ({
     error: null,
   });
 
+  const [youtube, setYoutube] = useState<PersistentYouTubeStatus>({
+    active: false,
+    title: "lofi coding focus",
+    query: "lofi coding focus",
+    embedUrl: "",
+  });
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
   useEffect(() => {
     const video = document.createElement("video");
     video.controls = true;
     video.playsInline = true;
     video.preload = "metadata";
     video.src = DEFAULT_SAMPLE_URI;
-    video.className = "w-full h-full object-contain bg-black rounded-xl";
+    video.className = "w-full h-full object-contain bg-black";
     videoElRef.current = video;
 
     const onPlay = () => {
       setStatus((prev) => ({ ...prev, active: true, isPlaying: true, error: null }));
     };
     const onPause = () => {
+      // Ignore transient pause caused strictly by DOM reparenting if document still hidden?
+      // Real user pause or natural end updates state normally:
       setStatus((prev) => ({ ...prev, isPlaying: false }));
     };
     const onEnded = () => {
@@ -72,8 +113,8 @@ export const MediaPlaybackProvider: React.FC<{ children: React.ReactNode }> = ({
     video.addEventListener("ended", onEnded);
     video.addEventListener("error", onError);
 
-    if (hiddenDockRef.current) {
-      hiddenDockRef.current.appendChild(video);
+    if (keepaliveDockRef.current) {
+      keepaliveDockRef.current.appendChild(video);
     }
 
     return () => {
@@ -92,15 +133,21 @@ export const MediaPlaybackProvider: React.FC<{ children: React.ReactNode }> = ({
   const attachVideoHost = useCallback((host: HTMLDivElement | null) => {
     const video = videoElRef.current;
     if (!video) return;
-    if (host) {
-      activeHostRef.current = host;
-      if (video.parentElement !== host) {
-        host.appendChild(video);
-      }
-    } else {
-      activeHostRef.current = null;
-      if (hiddenDockRef.current && video.parentElement !== hiddenDockRef.current) {
-        hiddenDockRef.current.appendChild(video);
+    const wasPlaying = !video.paused || Boolean(statusRef.current?.isPlaying);
+    const target = host || keepaliveDockRef.current;
+    activeHostRef.current = host;
+
+    if (target && video.parentElement !== target) {
+      target.appendChild(video);
+      // Browsers sometimes pause an HTMLVideoElement during DOM reparenting; resume seamlessly
+      if (wasPlaying && video.paused) {
+        window.setTimeout(() => {
+          if (video.paused) {
+            void video.play().catch(() => {
+              // ignore browser restriction
+            });
+          }
+        }, 0);
       }
     }
   }, []);
@@ -174,27 +221,67 @@ export const MediaPlaybackProvider: React.FC<{ children: React.ReactNode }> = ({
     setStatus((prev) => ({ ...prev, playbackRate: rate }));
   }, []);
 
+  const requestPictureInPicture = useCallback(async () => {
+    const video = videoElRef.current;
+    if (!video) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (document.pictureInPictureEnabled && video.requestPictureInPicture) {
+        await video.requestPictureInPicture();
+      }
+    } catch {
+      // ignore if PiP unavailable for audio-only or browser policy
+    }
+  }, []);
+
   const clearError = useCallback(() => {
     setStatus((prev) => ({ ...prev, error: null }));
+  }, []);
+
+  const playYouTube = useCallback((embedUrl: string, title: string, query: string) => {
+    setYoutube({
+      active: true,
+      title,
+      query,
+      embedUrl,
+    });
+  }, []);
+
+  const stopYouTube = useCallback(() => {
+    setYoutube((prev) => ({
+      ...prev,
+      active: false,
+      embedUrl: "",
+    }));
   }, []);
 
   return (
     <MediaPlaybackContext.Provider
       value={{
         status,
+        youtube,
+        dockMode,
+        setDockMode,
+        youtubeSlotRect,
+        setYouTubeSlotRect,
         playMedia,
         togglePlayPause,
         stopPlayback,
         setPlaybackRate,
         attachVideoHost,
+        requestPictureInPicture,
         clearError,
+        playYouTube,
+        stopYouTube,
       }}
     >
       {children}
+      {/* Keepalive container stays inside viewport (2x2px near-transparent) so browsers never suspend background video */}
       <div
-        ref={hiddenDockRef}
+        ref={keepaliveDockRef}
         aria-hidden="true"
-        className="fixed -left-[9999px] -top-[9999px] w-px h-px opacity-0 pointer-events-none overflow-hidden"
+        className="fixed bottom-0 left-0 w-0.5 h-0.5 opacity-[0.01] pointer-events-none overflow-hidden z-0"
       />
     </MediaPlaybackContext.Provider>
   );

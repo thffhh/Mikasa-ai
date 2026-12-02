@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import {
+  AlertTriangle,
   AppWindow,
+  Bot,
   CheckCircle2,
   Circle,
   Film,
@@ -12,6 +14,7 @@ import {
   Mic,
   PlayCircle,
   Brain,
+  RefreshCw,
   Send,
   Settings,
   ShieldAlert,
@@ -43,7 +46,10 @@ export const HomeScreen: React.FC<{ onNavigate: (route: RouteId) => void }> = ({
   const {
     userProfile,
     activeCompanion,
+    activeModel,
+    aiServerStatus,
     aiStreamState,
+    agiState,
     voiceStatus,
     deviceTelemetry,
     workspaceApps,
@@ -54,6 +60,8 @@ export const HomeScreen: React.FC<{ onNavigate: (route: RouteId) => void }> = ({
     isAdmin,
     switchCompanion,
     sendChatMessage,
+    runAgiGoal,
+    clearAgiGoal,
     selectConversation,
     focusWindow,
     toggleTask,
@@ -61,6 +69,7 @@ export const HomeScreen: React.FC<{ onNavigate: (route: RouteId) => void }> = ({
   } = useWorkspace();
 
   const [quickCommand, setQuickCommand] = useState("");
+  const [agiGoalInput, setAgiGoalInput] = useState("");
   const compAccent = companionAccentColor(activeCompanion.id);
 
   const pinnedApps = workspaceApps.filter((a) => a.pinned);
@@ -315,6 +324,132 @@ export const HomeScreen: React.FC<{ onNavigate: (route: RouteId) => void }> = ({
             </div>
           </div>
         </div>
+
+        {/* AGI Autonomous Mission System */}
+        <GlassCard accentColor="#8B5CF6" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-xl bg-[#8B5CF6]/20 border border-[#8B5CF6]/60 flex items-center justify-center text-[#C4B5FD]">
+                <Bot className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-bold text-[#F8FAFC]">
+                  AGI Autonomous Mission Engine
+                </h2>
+                <p className="text-xs text-[#A3B3C9]">
+                  Decomposes goals into projects, tasks, memories, research &amp; workspace actions using{" "}
+                  <span className="text-[#38BDF8] font-mono-label">{activeModel.name}</span>
+                </p>
+              </div>
+            </div>
+            {agiState.plan && (
+              <button
+                type="button"
+                onClick={clearAgiGoal}
+                className="rounded-lg px-2.5 py-1 bg-[#04070E] border border-[#2B3B5E] text-[11px] text-[#A3B3C9] hover:text-[#F8FAFC] cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+
+          {aiServerStatus.checked &&
+            !aiServerStatus.geminiConfigured &&
+            activeModel.provider === "gemini" && (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/50 px-3 py-2 text-xs text-[#FCD34D]">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    Server <code>GEMINI_API_KEY</code> is not configured in{" "}
+                    <strong>Settings &gt; Secrets</strong> yet. Add it or switch to a custom local model in Admin.
+                  </span>
+                </div>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("admin")}
+                    className="shrink-0 rounded-lg bg-[#F59E0B] px-2.5 py-1 text-[11px] font-bold text-[#04070E] cursor-pointer"
+                  >
+                    Open Admin
+                  </button>
+                )}
+              </div>
+            )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!agiGoalInput.trim() || agiState.isRunning) return;
+              const g = agiGoalInput;
+              setAgiGoalInput("");
+              void runAgiGoal(g, true);
+            }}
+            className="flex flex-col sm:flex-row gap-2"
+          >
+            <input
+              type="text"
+              value={agiGoalInput}
+              onChange={(e) => setAgiGoalInput(e.target.value)}
+              placeholder="Give AGI a mission (e.g. Plan a full-stack TypeScript SaaS launch with research & tasks)..."
+              className="flex-1 rounded-xl bg-[#04070E] border border-[#2B3B5E] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#8B5CF6]"
+            />
+            <button
+              type="submit"
+              disabled={!agiGoalInput.trim() || agiState.isRunning}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#8B5CF6] px-4 py-2.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {agiState.isRunning ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Bot className="w-4 h-4" />
+              )}
+              {agiState.isRunning ? "Running AGI..." : "Run AGI Mission"}
+            </button>
+          </form>
+
+          {agiState.error && (
+            <div className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-3 py-2 text-xs text-[#FCA5A5]">
+              {agiState.error}
+            </div>
+          )}
+
+          {agiState.plan && (
+            <div className="space-y-2 pt-1">
+              <div className="rounded-xl bg-[#04070E] border border-[#2B3B5E] p-3 text-xs text-[#A3B3C9]">
+                <span className="font-mono-label text-[10px] text-[#C4B5FD]">REASONING TRACE · </span>
+                {agiState.plan.reasoningTrace}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {agiState.plan.steps.map((st) => (
+                  <div
+                    key={st.id}
+                    className="rounded-xl bg-[#04070E] border border-[#2B3B5E] p-2.5 space-y-1 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#F8FAFC] truncate">{st.title}</span>
+                      <span
+                        className={`font-mono-label text-[10px] shrink-0 ${
+                          st.status === "done"
+                            ? "text-[#10B981]"
+                            : st.status === "running"
+                              ? "text-[#38BDF8]"
+                              : st.status === "failed"
+                                ? "text-[#EF4444]"
+                                : "text-[#64748B]"
+                        }`}
+                      >
+                        {st.status.toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#A3B3C9] line-clamp-2">
+                      {st.output || st.detail}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </GlassCard>
 
         {/* Live Circular Telemetry Gauges */}
         <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1">

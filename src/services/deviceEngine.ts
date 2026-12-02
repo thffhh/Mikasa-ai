@@ -380,12 +380,59 @@ function splitSpeechChunks(cleanText: string, maxLen = 200): string[] {
   return chunks.length ? chunks : [cleanText];
 }
 
+export interface BrowserSpeechVoiceInfo {
+  voiceURI: string;
+  name: string;
+  lang: string;
+  localService: boolean;
+}
+
+export function listAvailableSpeechVoices(): BrowserSpeechVoiceInfo[] {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+  return window.speechSynthesis.getVoices().map((v) => ({
+    voiceURI: v.voiceURI,
+    name: v.name,
+    lang: v.lang,
+    localService: v.localService,
+  }));
+}
+
+export function subscribeSpeechVoicesChanged(cb: () => void): () => void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return () => {};
+  const synth = window.speechSynthesis;
+  synth.addEventListener?.("voiceschanged", cb);
+  return () => {
+    synth.removeEventListener?.("voiceschanged", cb);
+  };
+}
+
+export function playCustomAudioClip(dataUrl: string): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const audio = new Audio(dataUrl);
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
+      audio.play().catch(() => resolve());
+    } catch {
+      resolve();
+    }
+  });
+}
+
 function selectPreferredVoice(
   voices: SpeechSynthesisVoice[],
   languageTag: string,
-  companionGender: string
+  companionGender: string,
+  preferredVoiceURI?: string | null
 ): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
+  if (preferredVoiceURI && preferredVoiceURI.trim()) {
+    const exact = voices.find(
+      (v) => v.voiceURI === preferredVoiceURI || v.name === preferredVoiceURI
+    );
+    if (exact) return exact;
+  }
+
   const langPrefix = (languageTag || "en-US").split("-")[0].toLowerCase();
   const isFemale = companionGender.toLowerCase() !== "male";
 
@@ -426,7 +473,8 @@ export function speakText(
   onStart?: () => void,
   onEnd?: () => void,
   onError?: (msg: string) => void,
-  companionGender = "Female"
+  companionGender = "Female",
+  preferredVoiceURI?: string | null
 ): void {
   const cleaned = stripMarkdownForSpeech(text);
   if (!cleaned) {
@@ -453,7 +501,12 @@ export function speakText(
             ? "ar-SA"
             : languageTag || "en-US";
 
-    const chosenVoice = selectPreferredVoice(voices, detectedLang, companionGender);
+    const chosenVoice = selectPreferredVoice(
+      voices,
+      detectedLang,
+      companionGender,
+      preferredVoiceURI
+    );
     let idx = 0;
     let started = false;
 

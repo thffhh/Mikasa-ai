@@ -8,6 +8,7 @@ import {
   Globe,
   Mic,
   MicOff,
+  PictureInPicture2,
   Play,
   Radio,
   RefreshCw,
@@ -40,9 +41,14 @@ export const YouTubeWorkspaceScreen: React.FC = () => {
     toggleMediaFavorite,
     summarizeMediaTopic,
   } = useWorkspace();
+  const { youtube, playYouTube, stopYouTube, setYouTubeSlotRect, setDockMode } =
+    useMediaPlayback();
 
-  const [query, setQuery] = useState(mediaState.youtubeQuery || "lofi coding focus");
+  const [query, setQuery] = useState(
+    youtube.active ? youtube.query : mediaState.youtubeQuery || "lofi coding focus"
+  );
   const [notesInput, setNotesInput] = useState("");
+  const playerSlotRef = useRef<HTMLDivElement | null>(null);
   const accent = companionAccentColor(activeCompanion.id);
 
   useEffect(() => {
@@ -52,8 +58,45 @@ export const YouTubeWorkspaceScreen: React.FC = () => {
   }, [mediaState.youtubeQuery]);
 
   const encodedQuery = encodeURIComponent(query.trim() || "lofi coding focus");
-  const embedUrl = `https://www.youtube.com/embed?listType=search&list=${encodedQuery}`;
+  const embedUrl = `https://www.youtube.com/embed?listType=search&list=${encodedQuery}&autoplay=1&enablejsapi=1`;
   const externalSearchUrl = `https://www.youtube.com/results?search_query=${encodedQuery}`;
+
+  // Ensure initial mount loads persistent iframe if not active yet
+  useEffect(() => {
+    if (!youtube.active) {
+      playYouTube(embedUrl, query.trim() || "lofi coding focus", query.trim() || "lofi coding focus");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Measure the slot container so the single persistent YouTube iframe docks seamlessly over it
+  useEffect(() => {
+    const updateRect = () => {
+      const el = playerSlotRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 40 && r.height > 40) {
+        setYouTubeSlotRect({
+          left: Math.round(r.left),
+          top: Math.round(r.top),
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+        });
+      }
+    };
+    updateRect();
+    const ro = new ResizeObserver(updateRect);
+    if (playerSlotRef.current) ro.observe(playerSlotRef.current);
+    const scrollParent = playerSlotRef.current?.closest(".overflow-y-auto");
+    scrollParent?.addEventListener("scroll", updateRect, { passive: true });
+    window.addEventListener("resize", updateRect);
+    return () => {
+      ro.disconnect();
+      scrollParent?.removeEventListener("scroll", updateRect);
+      window.removeEventListener("resize", updateRect);
+      setYouTubeSlotRect(null);
+    };
+  }, [setYouTubeSlotRect]);
 
   const handleLoadSearch = (q: string) => {
     const clean = q.trim();
@@ -61,6 +104,8 @@ export const YouTubeWorkspaceScreen: React.FC = () => {
     setQuery(clean);
     setYouTubeQuery(clean);
     selectActiveMedia(clean, "YOUTUBE", clean);
+    const nextUrl = `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(clean)}&autoplay=1&enablejsapi=1`;
+    playYouTube(nextUrl, clean, clean);
   };
 
   const ytHistory = mediaHistory.filter((m) => m.sourceType === "YOUTUBE");
@@ -72,17 +117,38 @@ export const YouTubeWorkspaceScreen: React.FC = () => {
           <div>
             <h2 className="font-display text-lg font-bold text-[#F8FAFC]">YouTube Workspace</h2>
             <p className="text-xs text-[#A3B3C9]">
-              Official YouTube player embed, search topics, history, favorites &amp; AI companion briefing
+              Persistent YouTube player · keeps playing in floating/background dock even while switching screens
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => launchExternalUrl(externalSearchUrl)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1424] border border-[#2B3B5E] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#38BDF8] cursor-pointer self-start"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
-            Open on YouTube
-          </button>
+          <div className="flex items-center gap-2 self-start">
+            {youtube.active && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDockMode("background")}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#10B981]/15 border border-[#10B981]/60 px-2.5 py-1.5 text-xs font-semibold text-[#10B981] cursor-pointer"
+                >
+                  Background Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={stopYouTube}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/60 px-2.5 py-1.5 text-xs font-semibold text-[#FCA5A5] cursor-pointer"
+                >
+                  <Square className="w-3 h-3" />
+                  Stop
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => launchExternalUrl(externalSearchUrl)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1424] border border-[#2B3B5E] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#38BDF8] cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
+              Open on YouTube
+            </button>
+          </div>
         </div>
 
         <form
@@ -129,14 +195,20 @@ export const YouTubeWorkspaceScreen: React.FC = () => {
       </GlassCard>
 
       <GlassCard accentColor="#F43F5E" className="!p-0 overflow-hidden">
-        <div className="aspect-video w-full bg-black">
-          <iframe
-            title={`YouTube player: ${query}`}
-            src={embedUrl}
-            className="w-full h-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
+        <div
+          ref={playerSlotRef}
+          className="aspect-video w-full bg-black flex flex-col items-center justify-center gap-2 text-xs text-[#A3B3C9]"
+        >
+          {!youtube.active && (
+            <button
+              type="button"
+              onClick={() => handleLoadSearch(query)}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#F43F5E] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+            >
+              <Play className="w-4 h-4" />
+              Resume YouTube Player
+            </button>
+          )}
         </div>
       </GlassCard>
 
@@ -224,8 +296,17 @@ const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5, 2.0];
 
 export const Media3PlayerScreen: React.FC = () => {
   const { mediaHistory, selectActiveMedia } = useWorkspace();
-  const { status, playMedia, stopPlayback, setPlaybackRate, attachVideoHost, clearError } =
-    useMediaPlayback();
+  const {
+    status,
+    dockMode,
+    setDockMode,
+    playMedia,
+    stopPlayback,
+    setPlaybackRate,
+    attachVideoHost,
+    requestPictureInPicture,
+    clearError,
+  } = useMediaPlayback();
 
   const videoHostRef = useRef<HTMLDivElement | null>(null);
   const videoFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -269,19 +350,37 @@ export const Media3PlayerScreen: React.FC = () => {
               Media Engine &amp; Background Audio
             </h2>
             <p className="text-xs text-[#A3B3C9]">
-              Persistent HTML5 Media Session · continues playing while navigating other MIKASA modules
+              Persistent video &amp; audio engine · keeps playing when navigating to Chat, Workspace, or overlays
             </p>
           </div>
-          {status.active && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={stopPlayback}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/60 px-3 py-1.5 text-xs font-semibold text-[#EF4444] hover:bg-[#EF4444]/25 cursor-pointer"
+              onClick={() => setDockMode(dockMode === "floating" ? "background" : "floating")}
+              className="rounded-xl bg-[#0D1424] border border-[#2B3B5E] px-3 py-1.5 text-xs font-semibold text-[#10B981] hover:border-[#10B981] cursor-pointer"
+              title="Choose how media plays when switching to other screens"
             >
-              <Square className="w-3.5 h-3.5" />
-              Stop Playback
+              On Switch: {dockMode === "floating" ? "Floating Video" : "Background Audio"}
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => void requestPictureInPicture()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1424] border border-[#2B3B5E] px-3 py-1.5 text-xs font-semibold text-[#38BDF8] hover:border-[#38BDF8] cursor-pointer"
+            >
+              <PictureInPicture2 className="w-3.5 h-3.5" />
+              Pop-out PiP
+            </button>
+            {status.active && (
+              <button
+                type="button"
+                onClick={stopPlayback}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/60 px-3 py-1.5 text-xs font-semibold text-[#EF4444] hover:bg-[#EF4444]/25 cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5" />
+                Stop Playback
+              </button>
+            )}
+          </div>
         </div>
 
         <div

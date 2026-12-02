@@ -1,0 +1,6 @@
+{
+  "name": "MIKASA AI",
+  "description": "Personal Android AI Workspace with Dual Companions (Mikasa & Eren), App Discovery, Multi-Window Workspace, Media, Voice & Admin Control",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,463 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.FolderCopy
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.UiState
+import com.example.data.model.AdminConfig
+import com.example.data.model.CharacterProfile
+import com.example.data.repository.signOutUser
+import com.example.ui.components.CosmicBackdrop
+import com.example.ui.components.GlassCard
+import com.example.ui.components.SectionHeader
+import com.example.ui.theme.AmberSignal
+import com.example.ui.theme.CyberViolet
+import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.ErenAzure
+import com.example.ui.theme.MikasaCrimson
+import com.example.ui.theme.NeonEmerald
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.viewmodel.MikasaViewModel
+
+private data class HubDestination(
+    val title: String,
+    val subtitle: String,
+    val route: String,
+    val icon: ImageVector,
+    val accent: Color
+)
+
+@Composable
+fun UniverseHubScreen(
+    isAdmin: Boolean,
+    onNavigate: (String) -> Unit
+) {
+    val destinations = remember(isAdmin) {
+        buildList {
+            add(HubDestination("YouTube", "Official embed & AI Q&A", "youtube", Icons.Rounded.PlayCircle, MikasaCrimson))
+            add(HubDestination("Media3", "Audio & video player", "media", Icons.Rounded.Movie, AmberSignal))
+            add(HubDestination("Live Voice", "Multi-language TTS/STT", "voice", Icons.Rounded.Mic, CyberViolet))
+            add(HubDestination("Phone Tools", "Telemetry & intents", "phone", Icons.Rounded.PhoneAndroid, NeonEmerald))
+            add(HubDestination("Library", "Photo & document AI", "library", Icons.Rounded.FolderCopy, ElectricCyan))
+            add(HubDestination("Research", "Live GitHub briefings", "research", Icons.Rounded.Science, ErenAzure))
+            add(HubDestination("Projects", "Goals & roadmaps", "projects", Icons.Rounded.Layers, CyberViolet))
+            add(HubDestination("Tasks", "Reminders & status", "tasks", Icons.Rounded.TaskAlt, AmberSignal))
+            add(HubDestination("Memories", "Personal AI context", "memories", Icons.Rounded.Psychology, MikasaCrimson))
+            add(HubDestination("Settings", "Performance & privacy", "settings", Icons.Rounded.Settings, TextSecondary))
+            add(HubDestination("Profile", "Google ID & account", "profile", Icons.Rounded.Person, ElectricCyan))
+            if (isAdmin) {
+                add(HubDestination("Admin Center", "RBAC & remote studio", "admin", Icons.Rounded.AdminPanelSettings, MikasaCrimson))
+            }
+        }
+    }
+
+    CosmicBackdrop(accentColor = CyberViolet) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            SectionHeader("MIKASA Universe Hub", "${destinations.size} integrated Android subsystems")
+            Spacer(modifier = Modifier.height(14.dp))
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 152.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(destinations) { dest ->
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("hub_tile_${dest.route}"),
+                        accentColor = dest.accent.copy(alpha = 0.7f),
+                        onClick = { onNavigate(dest.route) }
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = dest.accent.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, dest.accent.copy(alpha = 0.4f)),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(dest.icon, contentDescription = dest.title, tint = dest.accent, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(dest.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(dest.subtitle, style = MaterialTheme.typography.labelSmall, color = dest.accent)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(viewModel: MikasaViewModel) {
+    val context = LocalContext.current
+    val profileState by viewModel.userProfile.collectAsStateWithLifecycle()
+    val telemetry by viewModel.deviceTelemetry.collectAsStateWithLifecycle()
+    val profile = (profileState as? UiState.Success)?.data
+
+    CosmicBackdrop(accentColor = ElectricCyan) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                SectionHeader("Workspace Settings", "Performance, voice & privacy controls")
+            }
+            item {
+                GlassCard {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Low-Performance / Battery Saver", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text("Optimized for Android 11 ARM64 RAM & thermal efficiency", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        }
+                        Switch(
+                            checked = profile?.lowPerformanceMode == true,
+                            onCheckedChange = { viewModel.updatePerformanceMode(it) }
+                        )
+                    }
+                }
+            }
+            item {
+                GlassCard(accentColor = ElectricCyan) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Optional External Floating Companion", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(
+                                "Internal multi-window workspace NEVER needs overlay permission. Optional system overlay status: ${if (telemetry.overlayGranted) "Granted" else "Disabled"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = profile?.floatingAssistantOptIn == true,
+                            onCheckedChange = { viewModel.updateFloatingOptIn(it) }
+                        )
+                    }
+                    if (profile?.floatingAssistantOptIn == true && !telemetry.overlayGranted) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            }
+                        }) {
+                            Text("Manage Android Overlay Permission", color = ElectricCyan)
+                        }
+                    }
+                }
+            }
+            item {
+                GlassCard(accentColor = NeonEmerald) {
+                    Text("SECURITY & PRIVACY GUARANTEE", style = MaterialTheme.typography.labelSmall, color = NeonEmerald)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "• Google Sign-In scopes all data strictly to your UID.\n" +
+                            "• External app launches & SMS drafts always ask explicit confirmation.\n" +
+                            "• Microphone access is strictly consent-based on Live Voice.\n" +
+                            "• No DRM bypass, no hidden API scraping, no hardcoded secrets.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfileScreen(
+    viewModel: MikasaViewModel,
+    onOpenAdmin: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
+    val profileState by viewModel.userProfile.collectAsStateWithLifecycle()
+    val profile = (profileState as? UiState.Success)?.data
+
+    CosmicBackdrop(accentColor = if (isAdmin) MikasaCrimson else ElectricCyan) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            SectionHeader("Profile & Account")
+            GlassCard(accentColor = ElectricCyan) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = ElectricCyan.copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.5f)),
+                        modifier = Modifier.size(58.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Person, contentDescription = "User avatar", tint = ElectricCyan, modifier = Modifier.size(32.dp))
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(profile?.displayName ?: viewModel.userDisplayName, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                        Text(viewModel.userEmail.ifBlank { "Google Authenticated" }, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text("UID: ${viewModel.currentUserId.take(12)}...", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    }
+                }
+            }
+
+            if (isAdmin) {
+                Button(
+                    onClick = onOpenAdmin,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("profile_open_admin_button"),
+                    colors = ButtonDefaults.buttonColors(containerColor = MikasaCrimson, contentColor = TextPrimary)
+                ) {
+                    Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open Admin Control Center", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            OutlinedButton(
+                onClick = { signOutUser(credentialManager, scope) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("sign_out_button"),
+                border = BorderStroke(1.dp, MikasaCrimson)
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MikasaCrimson)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Sign Out", color = MikasaCrimson, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun AdminControlScreen(viewModel: MikasaViewModel) {
+    val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
+    val configState by viewModel.adminConfig.collectAsStateWithLifecycle()
+    val charsState by viewModel.characters.collectAsStateWithLifecycle()
+    val auditState by viewModel.auditLogs.collectAsStateWithLifecycle()
+
+    if (!isAdmin) {
+        CosmicBackdrop(accentColor = MikasaCrimson) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GlassCard(accentColor = MikasaCrimson) {
+                    Text("ACCESS RESTRICTED", style = MaterialTheme.typography.labelMedium, color = MikasaCrimson)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Admin Control Center requires verified Super Admin / Admin role in Firestore RBAC.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                }
+            }
+        }
+        return
+    }
+
+    val currentConfig = (configState as? UiState.Success)?.data ?: AdminConfig()
+    val chars = (charsState as? UiState.Success)?.data.orEmpty()
+    val audits = (auditState as? UiState.Success)?.data.orEmpty()
+
+    var defaultModel by remember(currentConfig.defaultModel) { mutableStateOf(currentConfig.defaultModel) }
+    var ytEnabled by remember(currentConfig.youtubeEnabled) { mutableStateOf(currentConfig.youtubeEnabled) }
+    var voiceEnabled by remember(currentConfig.voiceEnabled) { mutableStateOf(currentConfig.voiceEnabled) }
+    var virtualWebEnabled by remember(currentConfig.virtualWebEnabled) { mutableStateOf(currentConfig.virtualWebEnabled) }
+
+    var newCharName by remember { mutableStateOf("") }
+    var newCharGender by remember { mutableStateOf("Female") }
+    var newCharPrompt by remember { mutableStateOf("") }
+
+    CosmicBackdrop(accentColor = MikasaCrimson) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                SectionHeader("Admin Control Center", "Server-enforced RBAC · Remote Config & Character Studio")
+            }
+
+            item {
+                GlassCard(accentColor = ElectricCyan) {
+                    Text("AI MODEL ROUTING & FEATURE FLAGS", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-argon").forEach { m ->
+                            FilterChip(selected = defaultModel == m, onClick = { defaultModel = m }, label = { Text(m) })
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("YouTube Workspace", color = TextPrimary)
+                        Switch(checked = ytEnabled, onCheckedChange = { ytEnabled = it })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Live Voice Engine", color = TextPrimary)
+                        Switch(checked = voiceEnabled, onCheckedChange = { voiceEnabled = it })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mode A Virtual Web Runtime", color = TextPrimary)
+                        Switch(checked = virtualWebEnabled, onCheckedChange = { virtualWebEnabled = it })
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            viewModel.adminSaveConfig(
+                                currentConfig.copy(
+                                    defaultModel = defaultModel,
+                                    youtubeEnabled = ytEnabled,
+                                    voiceEnabled = voiceEnabled,
+                                    virtualWebEnabled = virtualWebEnabled
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = ObsidianVoid)
+                    ) {
+                        Text("Publish Global Config", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            item {
+                GlassCard(accentColor = MikasaCrimson) {
+                    Text("CHARACTER STUDIO · ADD OR UPDATE AI COMPANION", style = MaterialTheme.typography.labelSmall, color = MikasaCrimson)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(value = newCharName, onValueChange = { newCharName = it }, label = { Text("Character name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Female", "Male").forEach { g ->
+                            FilterChip(selected = newCharGender == g, onClick = { newCharGender = g }, label = { Text(g) })
+                        }
+                    }
+                    OutlinedTextField(value = newCharPrompt, onValueChange = { newCharPrompt = it }, label = { Text("Personality & System Prompt") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            if (newCharName.isNotBlank() && newCharPrompt.isNotBlank()) {
+                                viewModel.adminSaveCharacter(
+                                    CharacterProfile(
+                                        name = newCharName,
+                                        gender = newCharGender,
+                                        tagline = "Custom Admin Companion",
+                                        personality = newCharPrompt.take(200),
+                                        systemPrompt = newCharPrompt,
+                                        voicePitch = if (newCharGender == "Female") 1.1 else 0.85,
+                                        voiceRate = 1.0,
+                                        accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
+                                        enabled = true
+                                    )
+                                )
+                                newCharName = ""
+                                newCharPrompt = ""
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MikasaCrimson, contentColor = TextPrimary)
+                    ) {
+                        Text("Publish Character Remotely", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            item {
+                SectionHeader("Active Companions (${chars.size})")
+            }
+            items(chars, key = { it.id.ifBlank { it.name } }) { c ->
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(c.tagline, style = MaterialTheme.typography.bodySmall, color = ElectricCyan)
+                }
+            }
+
+            item {
+                SectionHeader("Immutable Audit Logs (${audits.size})")
+            }
+            items(audits, key = { it.id }) { a ->
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("${a.action} -> ${a.target}", style = MaterialTheme.typography.labelLarge, color = NeonEmerald)
+                    Text("By ${a.actorEmail}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                }
+            }
+        }
+    }
+}

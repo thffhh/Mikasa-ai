@@ -101,7 +101,12 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ] && [ ! -s app/google-services.json ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 -d > app/google-services.json
+            TRIMMED_GS="$(printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | sed 's/^[[:space:]]*//')"
+            if [[ "$TRIMMED_GS" == \{* ]]; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON_BASE64" > app/google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 -d > app/google-services.json
+            fi
             echo "Restored app/google-services.json from repository secret."
           elif [ -s app/google-services.json ]; then
             echo "Using repository app/google-services.json."

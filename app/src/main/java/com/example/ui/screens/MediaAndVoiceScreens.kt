@@ -2,14 +2,24 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.speech.SpeechRecognizer
+import android.view.MotionEvent
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -46,6 +56,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,17 +82,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
+import com.example.core.MediaUtils
 import com.example.core.UiState
 import com.example.data.model.CompanionEmotion
+import com.example.media.MediaPlaybackBus
+import com.example.media.MikasaMediaService
 import com.example.ui.components.CompanionAvatarStage
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.EmptyStateCard
@@ -102,21 +122,50 @@ import com.example.ui.theme.companionAccentColor
 import com.example.ui.viewmodel.MikasaViewModel
 import java.net.URLEncoder
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 fun YouTubeWorkspaceScreen(viewModel: MikasaViewModel) {
+    val focusManager = LocalFocusManager.current
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val historyState by viewModel.mediaHistory.collectAsStateWithLifecycle()
     val ytHistory = (historyState as? UiState.Success)?.data.orEmpty().filter { it.sourceType == "YOUTUBE" }
 
     var searchQuery by remember(mediaState.youtubeQuery) { mutableStateOf(mediaState.youtubeQuery) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var webError by remember { mutableStateOf<String?>(null) }
     var aiNoteInput by remember { mutableStateOf("") }
 
     val quickTopics = remember { listOf("Coding Lo-Fi", "Android Jetpack Compose", "AI Systems", "Anime OST") }
     val initialUrl = remember(mediaState.youtubeQuery) {
         val q = URLEncoder.encode(mediaState.youtubeQuery.ifBlank { "lofi coding" }, "UTF-8")
         "https://m.youtube.com/results?search_query=$q"
+    }
+
+    fun submitSearch(query: String) {
+        focusManager.clearFocus()
+        webError = null
+        val clean = query.trim().ifBlank { "lofi coding" }
+        viewModel.setYouTubeQuery(clean)
+        val encoded = URLEncoder.encode(clean, "UTF-8")
+        val url = "https://m.youtube.com/results?search_query=$encoded"
+        webViewRef?.loadUrl(url)
+        viewModel.selectActiveMedia("YouTube: $clean", "YOUTUBE", url)
+    }
+
+    BackHandler(enabled = canGoBack) {
+        webViewRef?.goBack()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                onPause()
+                destroy()
+            }
+            webViewRef = null
+        }
     }
 
     CosmicBackdrop(accentColor = MikasaCrimson) {
@@ -137,6 +186,8 @@ fun YouTubeWorkspaceScreen(viewModel: MikasaViewModel) {
                         onValueChange = { searchQuery = it },
                         placeholder = { Text("Search videos, channels, music...") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { submitSearch(searchQuery) }),
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MikasaCrimson,
@@ -151,13 +202,7 @@ fun YouTubeWorkspaceScreen(viewModel: MikasaViewModel) {
                             .testTag("youtube_search_input")
                     )
                     Button(
-                        onClick = {
-                            viewModel.setYouTubeQuery(searchQuery)
-                            val encoded = URLEncoder.encode(searchQuery, "UTF-8")
-                            val url = "https://m.youtube.com/results?search_query=$encoded"
-                            webViewRef?.loadUrl(url)
-                            viewModel.selectActiveMedia("YouTube: $searchQuery", "YOUTUBE", url)
-                        },
+                        onClick = { submitSearch(searchQuery) },
                         modifier = Modifier
                             .height(54.dp)
                             .testTag("youtube_search_button"),
@@ -178,13 +223,30 @@ fun YouTubeWorkspaceScreen(viewModel: MikasaViewModel) {
                                 .clip(RoundedCornerShape(50))
                                 .clickable {
                                     searchQuery = topic
-                                    viewModel.setYouTubeQuery(topic)
-                                    val url = "https://m.youtube.com/results?search_query=${URLEncoder.encode(topic, "UTF-8")}"
-                                    webViewRef?.loadUrl(url)
-                                    viewModel.selectActiveMedia("YouTube: $topic", "YOUTUBE", url)
+                                    submitSearch(topic)
                                 }
                         ) {
                             Text(topic, style = MaterialTheme.typography.labelMedium, color = TextPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        }
+                    }
+                }
+            }
+
+            if (!webError.isNullOrBlank()) {
+                item {
+                    GlassCard(accentColor = MikasaCrimson) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(webError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MikasaCrimson, modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = {
+                                webError = null
+                                webViewRef?.reload()
+                            }) {
+                                Text("Retry", color = ElectricCyan)
+                            }
                         }
                     }
                 }
@@ -206,8 +268,31 @@ fun YouTubeWorkspaceScreen(viewModel: MikasaViewModel) {
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
                                 settings.mediaPlaybackRequiresUserGesture = false
+                                setOnTouchListener { v, event ->
+                                    if (event.action == MotionEvent.ACTION_DOWN || event.action == MotionEvent.ACTION_MOVE) {
+                                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                                    }
+                                    false
+                                }
                                 webViewClient = object : WebViewClient() {
-                                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
+                                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                        val target = request?.url?.toString()
+                                        return !MediaUtils.isHttpOrHttpsUrl(target)
+                                    }
+
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        canGoBack = view?.canGoBack() == true
+                                    }
+
+                                    override fun onReceivedError(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                        error: WebResourceError?
+                                    ) {
+                                        if (request?.isForMainFrame == true) {
+                                            webError = "Unable to load YouTube page (${error?.description ?: "network error"})."
+                                        }
+                                    }
                                 }
                                 loadUrl(initialUrl)
                                 webViewRef = this
@@ -288,44 +373,141 @@ fun YouTubeWorkspaceScreen(viewModel: MikasaViewModel) {
 @Composable
 fun Media3PlayerScreen(viewModel: MikasaViewModel) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val historyState by viewModel.mediaHistory.collectAsStateWithLifecycle()
+    val bgMediaStatus by MediaPlaybackBus.status.collectAsStateWithLifecycle()
     val mediaItems = (historyState as? UiState.Success)?.data.orEmpty().filter { it.sourceType != "YOUTUBE" }
 
+    val defaultSampleUri = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+    val defaultSampleTitle = "Sample Authorized Stream (For Bigger Blazes)"
+
     var activeUri by remember {
-        mutableStateOf(
-            mediaState.activeUriOrId.ifBlank {
-                "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
-            }
-        )
+        mutableStateOf(mediaState.activeUriOrId.ifBlank { defaultSampleUri })
     }
     var activeTitle by remember {
-        mutableStateOf(mediaState.activeTitle.ifBlank { "Sample Authorized Stream (For Bigger Blazes)" })
+        mutableStateOf(
+            bgMediaStatus.title.takeIf { bgMediaStatus.active && it.isNotBlank() }
+                ?: mediaState.activeTitle.ifBlank { defaultSampleTitle }
+        )
     }
     var customStreamUrl by remember { mutableStateOf("") }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
+    var playerError by remember { mutableStateOf<String?>(null) }
 
-    val exoPlayer = remember(context) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.parse(activeUri)))
-            prepare()
+    val notifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
+    fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
-    DisposableEffect(exoPlayer) {
-        onDispose { exoPlayer.release() }
+    fun buildMediaItem(uriStr: String, title: String): MediaItem =
+        MediaItem.Builder()
+            .setUri(Uri.parse(uriStr))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist("MIKASA AI · Background Media3")
+                    .build()
+            )
+            .build()
+
+    val sessionToken = remember(context) {
+        SessionToken(context, ComponentName(context, MikasaMediaService::class.java))
+    }
+    val controllerFuture = remember(sessionToken) {
+        MediaController.Builder(context, sessionToken).buildAsync()
+    }
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+
+    DisposableEffect(controllerFuture) {
+        val listener = Runnable {
+            runCatching { controllerFuture.get() }
+                .onSuccess { mc ->
+                    controller = mc
+                    if (mc.mediaItemCount == 0) {
+                        mc.setMediaItem(buildMediaItem(activeUri, activeTitle))
+                        mc.prepare()
+                    } else {
+                        mc.currentMediaItem?.mediaMetadata?.title?.toString()
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { activeTitle = it }
+                    }
+                    mc.setPlaybackSpeed(playbackSpeed)
+                }
+                .onFailure { err ->
+                    playerError = err.localizedMessage ?: "Failed to connect background media service."
+                }
+        }
+        controllerFuture.addListener(listener, ContextCompat.getMainExecutor(context))
+        onDispose {
+            // Release ONLY the UI MediaController handle so MikasaMediaService keeps playing in background.
+            controller = null
+            MediaController.releaseFuture(controllerFuture)
+        }
+    }
+
+    DisposableEffect(controller) {
+        val player = controller
+        if (player == null) {
+            onDispose {}
+        } else {
+            val pListener = object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    playerError = "Playback failed (${error.errorCodeName}). Check network or media format."
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY) {
+                        playerError = null
+                    }
+                }
+            }
+            player.addListener(pListener)
+            onDispose { player.removeListener(pListener) }
+        }
+    }
+
+    fun playMedia(uriStr: String, title: String, sourceType: String, saveHistory: Boolean = true) {
+        ensureNotificationPermission()
+        playerError = null
+        activeUri = uriStr
+        activeTitle = title
+        controller?.apply {
+            setMediaItem(buildMediaItem(uriStr, title))
+            prepare()
+            play()
+        }
+        if (saveHistory) {
+            viewModel.selectActiveMedia(title, sourceType, uriStr)
+        }
+    }
+
+    fun playCustomHttpsStream() {
+        focusManager.clearFocus()
+        val trimmed = customStreamUrl.trim()
+        if (!trimmed.startsWith("https://", ignoreCase = true)) {
+            playerError = "Enter a valid https:// media stream URL."
+            return
+        }
+        playMedia(trimmed, "Remote Stream", "MEDIA3_REMOTE", saveHistory = true)
     }
 
     val pickVideoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            activeUri = uri.toString()
-            activeTitle = "Local Media (${uri.lastPathSegment ?: "Video"})"
-            exoPlayer.setMediaItem(MediaItem.fromUri(uri))
-            exoPlayer.prepare()
-            exoPlayer.play()
-            viewModel.selectActiveMedia(activeTitle, "MEDIA3_LOCAL", uri.toString())
+            playMedia(uri.toString(), "Local Media (${uri.lastPathSegment ?: "Video"})", "MEDIA3_LOCAL")
         }
     }
 
@@ -333,12 +515,7 @@ fun Media3PlayerScreen(viewModel: MikasaViewModel) {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            activeUri = uri.toString()
-            activeTitle = "Local Audio (${uri.lastPathSegment ?: "Audio"})"
-            exoPlayer.setMediaItem(MediaItem.fromUri(uri))
-            exoPlayer.prepare()
-            exoPlayer.play()
-            viewModel.selectActiveMedia(activeTitle, "MEDIA3_LOCAL", uri.toString())
+            playMedia(uri.toString(), "Local Audio (${uri.lastPathSegment ?: "Audio"})", "MEDIA3_LOCAL")
         }
     }
 
@@ -350,6 +527,46 @@ fun Media3PlayerScreen(viewModel: MikasaViewModel) {
         ) {
             item {
                 SectionHeader("Universal Media3 Engine", activeTitle)
+                Spacer(modifier = Modifier.height(8.dp))
+                GlassCard(accentColor = if (bgMediaStatus.isPlaying) NeonEmerald else ElectricCyan) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Rounded.SurroundSound,
+                                contentDescription = null,
+                                tint = if (bgMediaStatus.isPlaying) NeonEmerald else ElectricCyan
+                            )
+                            Column {
+                                Text(
+                                    text = if (bgMediaStatus.isPlaying) "Playing in Background Service" else "Background Playback Ready",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (bgMediaStatus.isPlaying) NeonEmerald else ElectricCyan
+                                )
+                                Text(
+                                    text = "Audio continues when switching tabs, minimizing app, or locking screen.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                        if (bgMediaStatus.active) {
+                            OutlinedButton(
+                                onClick = { MediaPlaybackBus.stopPlayback() },
+                                modifier = Modifier.testTag("media3_stop_bg_button")
+                            ) {
+                                Text("Stop", color = MikasaCrimson)
+                            }
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -363,11 +580,25 @@ fun Media3PlayerScreen(viewModel: MikasaViewModel) {
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
                             PlayerView(ctx).apply {
-                                player = exoPlayer
                                 useController = true
+                                player = controller
+                            }
+                        },
+                        update = { playerView ->
+                            if (playerView.player !== controller) {
+                                playerView.player = controller
                             }
                         }
                     )
+                }
+            }
+
+            val displayError = playerError ?: bgMediaStatus.error
+            if (!displayError.isNullOrBlank()) {
+                item {
+                    GlassCard(accentColor = MikasaCrimson) {
+                        Text(displayError, style = MaterialTheme.typography.bodySmall, color = MikasaCrimson)
+                    }
                 }
             }
 
@@ -378,7 +609,7 @@ fun Media3PlayerScreen(viewModel: MikasaViewModel) {
                             selected = playbackSpeed == spd,
                             onClick = {
                                 playbackSpeed = spd
-                                exoPlayer.setPlaybackSpeed(spd)
+                                controller?.setPlaybackSpeed(spd)
                             },
                             label = { Text("${spd}x") }
                         )
@@ -421,19 +652,12 @@ fun Media3PlayerScreen(viewModel: MikasaViewModel) {
                         onValueChange = { customStreamUrl = it },
                         placeholder = { Text("Authorized HTTPS media URL...") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { playCustomHttpsStream() }),
                         modifier = Modifier.weight(1f)
                     )
                     Button(
-                        onClick = {
-                            if (customStreamUrl.startsWith("https://")) {
-                                activeUri = customStreamUrl
-                                activeTitle = "Remote Stream"
-                                exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(customStreamUrl)))
-                                exoPlayer.prepare()
-                                exoPlayer.play()
-                                viewModel.selectActiveMedia(activeTitle, "MEDIA3_REMOTE", customStreamUrl)
-                            }
-                        },
+                        onClick = { playCustomHttpsStream() },
                         modifier = Modifier.height(54.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeonEmerald, contentColor = ObsidianVoid)
                     ) {
@@ -454,11 +678,7 @@ fun Media3PlayerScreen(viewModel: MikasaViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         accentColor = AmberSignal.copy(alpha = 0.5f),
                         onClick = {
-                            activeUri = item.uriOrVideoId
-                            activeTitle = item.title
-                            exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(item.uriOrVideoId)))
-                            exoPlayer.prepare()
-                            exoPlayer.play()
+                            playMedia(item.uriOrVideoId, item.title, item.sourceType, saveHistory = false)
                         }
                     ) {
                         Text(item.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
@@ -482,16 +702,15 @@ fun LiveVoiceScreen(viewModel: MikasaViewModel) {
     val compAccent = companionAccentColor(companion.id)
     val langTag = (profileState as? UiState.Success)?.data?.preferredLanguage ?: "en-US"
 
-    var micGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        )
+    var permissionDenied by remember { mutableStateOf(false) }
+    val recognitionAvailable = remember(context) {
+        runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrElse { false }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        micGranted = granted
+        permissionDenied = !granted
         if (granted) {
             viewModel.voiceEngine.startListening(langTag) { spoken ->
                 viewModel.sendChatMessage(spoken, speakAloud = true)
@@ -571,6 +790,34 @@ fun LiveVoiceScreen(viewModel: MikasaViewModel) {
                         color = TextPrimary
                     )
                 }
+                if (!recognitionAvailable) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "On-device Google Speech service not detected. Install/enable Google Speech Services or use AI Chat.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AmberSignal
+                    )
+                }
+                if (permissionDenied) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "Microphone permission denied. Grant audio access in App Settings to talk live.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MikasaCrimson
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(onClick = {
+                        runCatching {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                        }
+                    }) {
+                        Text("Open App Settings", color = ElectricCyan)
+                    }
+                }
                 if (voiceStatus.partialTranscript.isNotBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("You: \"${voiceStatus.partialTranscript}\"", style = MaterialTheme.typography.bodyMedium, color = ElectricCyan)
@@ -610,9 +857,14 @@ fun LiveVoiceScreen(viewModel: MikasaViewModel) {
                             .size(74.dp)
                             .testTag("voice_mic_toggle_button")
                             .clickable {
+                                val hasMic = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
                                 if (voiceStatus.listening) {
                                     viewModel.voiceEngine.stopListening()
-                                } else if (micGranted) {
+                                } else if (hasMic) {
+                                    permissionDenied = false
                                     viewModel.voiceEngine.startListening(langTag) { spoken ->
                                         viewModel.sendChatMessage(spoken, speakAloud = true)
                                     }

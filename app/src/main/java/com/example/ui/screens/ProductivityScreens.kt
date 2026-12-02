@@ -1,12 +1,11 @@
 package com.example.ui.screens
 
-import android.graphics.ImageDecoder
-import android.os.Build
-import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,17 +51,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.MediaUtils
 import com.example.core.UiState
 import com.example.device.AppDiscoveryEngine
+import kotlinx.coroutines.launch
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GlassCard
@@ -143,7 +147,11 @@ fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
                         OutlinedButton(onClick = { viewModel.refreshDeviceState() }) {
                             Text("Refresh Stats", color = ElectricCyan)
                         }
-                        OutlinedButton(onClick = { AppDiscoveryEngine.openSystemSettings(context, Settings.ACTION_SETTINGS) }) {
+                        OutlinedButton(onClick = {
+                            if (!AppDiscoveryEngine.openSystemSettings(context, Settings.ACTION_SETTINGS)) {
+                                viewModel.reportBanner("Unable to open device settings.")
+                            }
+                        }) {
                             Icon(Icons.Rounded.Settings, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("OS Settings", color = TextPrimary)
@@ -173,7 +181,11 @@ fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
-                            onClick = { AppDiscoveryEngine.openDialer(context, phoneNumber) },
+                            onClick = {
+                                if (!AppDiscoveryEngine.openDialer(context, phoneNumber)) {
+                                    viewModel.reportBanner("No Dialer app available on this device.")
+                                }
+                            },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = ObsidianVoid)
                         ) {
@@ -182,7 +194,11 @@ fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
                             Text("Open Dialer")
                         }
                         Button(
-                            onClick = { AppDiscoveryEngine.openSmsComposer(context, phoneNumber, smsBody) },
+                            onClick = {
+                                if (!AppDiscoveryEngine.openSmsComposer(context, phoneNumber, smsBody)) {
+                                    viewModel.reportBanner("No SMS app available on this device.")
+                                }
+                            },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = MikasaCrimson, contentColor = TextPrimary)
                         ) {
@@ -195,26 +211,29 @@ fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = alarmHour,
-                            onValueChange = { alarmHour = it.take(2) },
+                            onValueChange = { alarmHour = it.filter { c -> c.isDigit() }.take(2) },
                             label = { Text("Hour") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = alarmMin,
-                            onValueChange = { alarmMin = it.take(2) },
+                            onValueChange = { alarmMin = it.filter { c -> c.isDigit() }.take(2) },
                             label = { Text("Min") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         Button(
                             onClick = {
-                                AppDiscoveryEngine.openAlarmIntent(
-                                    context,
-                                    alarmHour.toIntOrNull() ?: 7,
-                                    alarmMin.toIntOrNull() ?: 30,
-                                    "MIKASA Alarm"
-                                )
+                                if (!AppDiscoveryEngine.openAlarmIntent(
+                                        context,
+                                        alarmHour.toIntOrNull() ?: 7,
+                                        alarmMin.toIntOrNull() ?: 30,
+                                        "MIKASA Alarm"
+                                    )
+                                ) {
+                                    viewModel.reportBanner("No Clock/Alarm handler found on this device.")
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NeonEmerald, contentColor = ObsidianVoid)
                         ) {
@@ -252,33 +271,37 @@ fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
 @Composable
 fun LibraryScreen(viewModel: MikasaViewModel) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val itemsState by viewModel.libraryItems.collectAsStateWithLifecycle()
     val itemsList = (itemsState as? UiState.Success)?.data.orEmpty()
     var customPrompt by remember { mutableStateOf("Summarize key insights, extract important points, and explain clearly.") }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            runCatching {
-                val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri))
-                } else {
-                    @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                }
-                viewModel.analyzeAndSaveImage("Image · ${uri.lastPathSegment ?: "Photo"}", bmp, customPrompt)
+            scope.launch {
+                MediaUtils.decodeSampledSoftwareBitmap(context, uri, maxDimPx = 1280)
+                    .onSuccess { bmp ->
+                        viewModel.analyzeAndSaveImage("Image · ${uri.lastPathSegment ?: "Photo"}", bmp, customPrompt)
+                    }
+                    .onFailure { err ->
+                        viewModel.reportBanner(err.localizedMessage ?: "Failed to decode selected image.")
+                    }
             }
         }
     }
 
     val docPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val content = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull().orEmpty()
-            val mime = context.contentResolver.getType(uri) ?: "text/plain"
-            val name = uri.lastPathSegment ?: "Document"
-            if (content.isNotBlank()) {
-                viewModel.analyzeAndSaveDocument(name, mime, content, customPrompt)
+            scope.launch {
+                val res = MediaUtils.readBoundedTextFromUri(context, uri, maxChars = 120_000)
+                val content = res.getOrNull().orEmpty()
+                val mime = context.contentResolver.getType(uri) ?: "text/plain"
+                val name = uri.lastPathSegment ?: "Document"
+                if (content.isNotBlank()) {
+                    viewModel.analyzeAndSaveDocument(name, mime, content, customPrompt)
+                } else {
+                    viewModel.reportBanner(res.exceptionOrNull()?.localizedMessage ?: "Selected file is empty or unreadable.")
+                }
             }
         }
     }
@@ -356,6 +379,7 @@ fun LibraryScreen(viewModel: MikasaViewModel) {
 
 @Composable
 fun ResearchScreen(viewModel: MikasaViewModel) {
+    val focusManager = LocalFocusManager.current
     val state by viewModel.researchState.collectAsStateWithLifecycle()
     var topic by remember { mutableStateOf("Android Jetpack Compose Media3") }
     val presetTopics = remember { listOf("Jetpack Compose Canvas", "Android Media3", "Kotlin Coroutines", "Firebase AI Logic") }
@@ -375,12 +399,20 @@ fun ResearchScreen(viewModel: MikasaViewModel) {
                         onValueChange = { topic = it },
                         placeholder = { Text("Research topic or SDK...") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            focusManager.clearFocus()
+                            if (!state.isLoading) viewModel.runResearchBriefing(topic)
+                        }),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("research_topic_input")
                     )
                     Button(
-                        onClick = { viewModel.runResearchBriefing(topic) },
+                        onClick = {
+                            focusManager.clearFocus()
+                            viewModel.runResearchBriefing(topic)
+                        },
                         enabled = !state.isLoading,
                         modifier = Modifier
                             .height(54.dp)
@@ -545,7 +577,20 @@ fun TasksScreen(viewModel: MikasaViewModel) {
                 SectionHeader("Tasks & Reminders", "${tasks.count { !it.completed }} pending")
                 Spacer(modifier = Modifier.height(8.dp))
                 GlassCard(accentColor = AmberSignal) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("New task") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("New task") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = {
+                            if (title.isNotBlank()) {
+                                viewModel.addTask(title, "", priority)
+                                title = ""
+                            }
+                        }),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("LOW", "MEDIUM", "HIGH").forEach { p ->

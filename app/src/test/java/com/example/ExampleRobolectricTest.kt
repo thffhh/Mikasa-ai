@@ -60,4 +60,30 @@ class ExampleRobolectricTest {
         }
         assertTrue(result.isSuccess)
     }
+
+    @Test
+    fun `webview url validator and telemetry work safely`() {
+        assertTrue(com.example.core.MediaUtils.isHttpOrHttpsUrl("https://m.youtube.com/watch?v=123"))
+        assertTrue(com.example.core.MediaUtils.isHttpOrHttpsUrl("http://example.com"))
+        assertFalse(com.example.core.MediaUtils.isHttpOrHttpsUrl("intent://scan/#Intent"))
+        assertFalse(com.example.core.MediaUtils.isHttpOrHttpsUrl("javascript:alert(1)"))
+        assertFalse(com.example.core.MediaUtils.isHttpOrHttpsUrl(null))
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val telemetry = AppDiscoveryEngine.collectDeviceTelemetry(context)
+        assertTrue(telemetry.apiLevel > 0)
+    }
+
+    @Test
+    fun `background media service is registered and playback bus resets cleanly`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val component = android.content.ComponentName(context, com.example.media.MikasaMediaService::class.java)
+        val serviceInfo = context.packageManager.getServiceInfo(component, 0)
+        assertEquals(
+            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            serviceInfo.foregroundServiceType
+        )
+        com.example.media.MediaPlaybackBus.stopPlayback()
+        assertFalse(com.example.media.MediaPlaybackBus.status.value.active)
+    }
 }

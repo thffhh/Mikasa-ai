@@ -25,19 +25,21 @@ object AppDiscoveryEngine {
         val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
-        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentActivities(mainIntent, PackageManager.ResolveInfoFlags.of(0L))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentActivities(mainIntent, 0)
-        }
+        val resolved = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(mainIntent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(mainIntent, 0)
+            }
+        }.getOrElse { emptyList() }
 
         val selfPackage = context.packageName
         resolved
             .mapNotNull { info ->
                 val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
                 if (pkg == selfPackage) return@mapNotNull null
-                val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifBlank { pkg }
+                val label = info.loadLabel(pm).toString().trim().ifBlank { pkg }
                 val version = try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0L)).versionName ?: "1.0"
@@ -160,18 +162,27 @@ object AppDiscoveryEngine {
     }
 
     fun collectDeviceTelemetry(context: Context): DeviceTelemetry {
-        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-        val batteryPct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.coerceIn(0, 100) ?: 100
-        val charging = bm?.isCharging ?: false
+        val bm = runCatching {
+            context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        }.getOrNull()
+        val batteryPct = runCatching {
+            bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.coerceIn(0, 100) ?: 100
+        }.getOrElse { 100 }
+        val charging = runCatching { bm?.isCharging ?: false }.getOrElse { false }
 
-        val stat = StatFs(Environment.getDataDirectory().path)
-        val totalBytes = stat.blockCountLong * stat.blockSizeLong
-        val freeBytes = stat.availableBlocksLong * stat.blockSizeLong
+        val (freeBytes, totalBytes) = runCatching {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            (stat.availableBlocksLong * stat.blockSizeLong) to (stat.blockCountLong * stat.blockSizeLong)
+        }.getOrElse { 0L to 0L }
         val gb = 1024.0 * 1024.0 * 1024.0
 
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
-        am?.getMemoryInfo(memInfo)
+        runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            am?.getMemoryInfo(memInfo)
+        }
+
+        val overlayGranted = runCatching { Settings.canDrawOverlays(context) }.getOrElse { false }
 
         return DeviceTelemetry(
             deviceModel = Build.MODEL ?: "Android Device",
@@ -185,7 +196,7 @@ object AppDiscoveryEngine {
             totalStorageGb = totalBytes / gb,
             availableRamMb = memInfo.availMem / (1024L * 1024L),
             totalRamMb = memInfo.totalMem / (1024L * 1024L),
-            overlayGranted = Settings.canDrawOverlays(context)
+            overlayGranted = overlayGranted
         )
     }
 
@@ -202,7 +213,8 @@ object AppDiscoveryEngine {
 
     fun openSmsComposer(context: Context, recipient: String, message: String): Boolean {
         return try {
-            val uri = Uri.parse("smsto:${Uri.encode(recipient)}")
+            val cleanRecipient = recipient.trim()
+            val uri = if (cleanRecipient.isEmpty()) Uri.parse("smsto:") else Uri.fromParts("smsto", cleanRecipient, null)
             val intent = Intent(Intent.ACTION_SENDTO, uri).apply {
                 putExtra("sms_body", message)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -216,7 +228,8 @@ object AppDiscoveryEngine {
 
     fun openDialer(context: Context, phoneNumber: String): Boolean {
         return try {
-            val uri = Uri.parse("tel:${Uri.encode(phoneNumber)}")
+            val cleanNumber = phoneNumber.trim()
+            val uri = if (cleanNumber.isEmpty()) Uri.parse("tel:") else Uri.fromParts("tel", cleanNumber, null)
             val intent = Intent(Intent.ACTION_DIAL, uri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

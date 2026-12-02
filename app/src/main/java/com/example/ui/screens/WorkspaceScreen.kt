@@ -1,12 +1,15 @@
 package com.example.ui.screens
 
 import android.annotation.SuppressLint
+import android.view.MotionEvent
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,10 +57,12 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,15 +75,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.MediaUtils
 import com.example.core.UiState
+import kotlinx.coroutines.launch
 import com.example.data.model.WindowType
 import com.example.data.model.WorkspaceWindow
 import com.example.ui.components.EmptyStateCard
@@ -511,15 +520,42 @@ private fun InternalFloatingWindow(
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 private fun WindowBrowserContent(
     initialUrl: String,
     onUrlSave: (String) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     var urlInput by remember(initialUrl) { mutableStateOf(initialUrl) }
     var activeUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                onPause()
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
+
+    fun navigateUrl() {
+        focusManager.clearFocus()
+        val trimmed = urlInput.trim()
+        if (trimmed.isBlank()) return
+        val normalized = if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
+            trimmed
+        } else {
+            "https://$trimmed"
+        }
+        activeUrl = normalized
+        urlInput = normalized
+        onUrlSave(normalized)
+        webViewRef?.loadUrl(normalized)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -534,6 +570,8 @@ private fun WindowBrowserContent(
                 value = urlInput,
                 onValueChange = { urlInput = it },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { navigateUrl() }),
                 textStyle = MaterialTheme.typography.bodySmall,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = ElectricCyan,
@@ -544,12 +582,7 @@ private fun WindowBrowserContent(
                 modifier = Modifier.weight(1f)
             )
             IconButton(
-                onClick = {
-                    val normalized = if (urlInput.startsWith("http")) urlInput else "https://$urlInput"
-                    activeUrl = normalized
-                    onUrlSave(normalized)
-                    webViewRef?.loadUrl(normalized)
-                },
+                onClick = { navigateUrl() },
                 modifier = Modifier.size(34.dp)
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Go", tint = ElectricCyan, modifier = Modifier.size(18.dp))
@@ -564,8 +597,17 @@ private fun WindowBrowserContent(
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     CookieManager.getInstance().setAcceptCookie(true)
+                    setOnTouchListener { v, event ->
+                        if (event.action == MotionEvent.ACTION_DOWN || event.action == MotionEvent.ACTION_MOVE) {
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        false
+                    }
                     webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                            val target = request?.url?.toString()
+                            return !MediaUtils.isHttpOrHttpsUrl(target)
+                        }
                     }
                     loadUrl(activeUrl)
                     webViewRef = this
@@ -754,6 +796,13 @@ private fun WindowAiQuickContent(viewModel: MikasaViewModel) {
                 onValueChange = { prompt = it },
                 placeholder = { Text("Quick AI prompt", style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = {
+                    if (prompt.isNotBlank()) {
+                        viewModel.sendChatMessage(prompt)
+                        prompt = ""
+                    }
+                }),
                 modifier = Modifier.weight(1f)
             )
             Button(
@@ -774,15 +823,17 @@ private fun WindowAiQuickContent(viewModel: MikasaViewModel) {
 @Composable
 private fun WindowFileAndTelemetryContent(viewModel: MikasaViewModel) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val telemetry by viewModel.deviceTelemetry.collectAsStateWithLifecycle()
     var fileSnippet by remember { mutableStateOf("Pick a text/JSON/code file to inspect inside this window.") }
 
     val docLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val content = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull() ?: "Unable to read selected file as UTF-8 text."
-            fileSnippet = content.take(3000)
+            scope.launch {
+                val res = MediaUtils.readBoundedTextFromUri(context, uri, maxChars = 8000)
+                fileSnippet = res.getOrElse { "Unable to read selected file as UTF-8 text." }
+                    .ifBlank { "Selected file is empty." }
+            }
         }
     }
 

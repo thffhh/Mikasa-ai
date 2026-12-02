@@ -198,6 +198,12 @@ class MikasaViewModel(
         _requestedRoute.value = null
     }
 
+    fun reportBanner(message: String) {
+        if (message.isNotBlank()) {
+            _statusBanner.value = message
+        }
+    }
+
     fun clearBanner() {
         _statusBanner.value = null
     }

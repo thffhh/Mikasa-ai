@@ -1,11 +1,10 @@
 package com.example.ui.screens
 
-import android.graphics.ImageDecoder
-import android.os.Build
-import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,11 +61,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.core.MediaUtils
 import com.example.core.UiState
+import kotlinx.coroutines.launch
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GlassCard
@@ -100,6 +103,7 @@ fun ChatScreen(viewModel: MikasaViewModel) {
     val conversations = (conversationsState as? UiState.Success)?.data.orEmpty()
     val messages = (messagesState as? UiState.Success)?.data.orEmpty()
 
+    val scope = rememberCoroutineScope()
     var inputText by remember { mutableStateOf("") }
     var selectedBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val listState = rememberLazyListState()
@@ -117,15 +121,12 @@ fun ChatScreen(viewModel: MikasaViewModel) {
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            try {
-                val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri))
-                } else {
-                    @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                }
-                selectedBitmap = bmp
-            } catch (_: Exception) {
+            scope.launch {
+                MediaUtils.decodeSampledSoftwareBitmap(context, uri, maxDimPx = 1280)
+                    .onSuccess { bmp -> selectedBitmap = bmp }
+                    .onFailure { err ->
+                        viewModel.reportBanner(err.localizedMessage ?: "Failed to load selected photo.")
+                    }
             }
         }
     }
@@ -494,6 +495,20 @@ fun ChatScreen(viewModel: MikasaViewModel) {
                             onValueChange = { inputText = it },
                             placeholder = { Text("Message ${companion.name}...", color = TextMuted) },
                             maxLines = 4,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                            keyboardActions = KeyboardActions(onSend = {
+                                if (!aiStream.isStreaming && (inputText.isNotBlank() || selectedBitmap != null)) {
+                                    val textToSend = inputText
+                                    val bmpToSend = selectedBitmap
+                                    inputText = ""
+                                    selectedBitmap = null
+                                    viewModel.sendChatMessage(
+                                        userText = textToSend,
+                                        attachmentBitmap = bmpToSend,
+                                        attachmentLabel = if (bmpToSend != null) "Photo" else null
+                                    )
+                                }
+                            }),
                             shape = RoundedCornerShape(18.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = activeAccent,

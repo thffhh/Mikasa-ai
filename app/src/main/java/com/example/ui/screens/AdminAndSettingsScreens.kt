@@ -1,8 +1,13 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,12 +66,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.UiState
 import com.example.data.model.AdminConfig
 import com.example.data.model.CharacterProfile
 import com.example.data.repository.signOutUser
+import com.example.media.MediaPlaybackBus
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.GlassCard
 import com.example.ui.components.SectionHeader
@@ -160,7 +167,20 @@ fun SettingsScreen(viewModel: MikasaViewModel) {
     val context = LocalContext.current
     val profileState by viewModel.userProfile.collectAsStateWithLifecycle()
     val telemetry by viewModel.deviceTelemetry.collectAsStateWithLifecycle()
+    val bgMediaStatus by MediaPlaybackBus.status.collectAsStateWithLifecycle()
     val profile = (profileState as? UiState.Success)?.data
+
+    var notifGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notifGranted = granted
+    }
 
     CosmicBackdrop(accentColor = ElectricCyan) {
         LazyColumn(
@@ -169,7 +189,46 @@ fun SettingsScreen(viewModel: MikasaViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionHeader("Workspace Settings", "Performance, voice & privacy controls")
+                SectionHeader("Workspace Settings", "Performance, background media & privacy controls")
+            }
+            item {
+                GlassCard(accentColor = if (bgMediaStatus.isPlaying) NeonEmerald else ElectricCyan) {
+                    Text("BACKGROUND PLAYBACK & BATTERY", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (bgMediaStatus.active) {
+                            "Background Media3 active: ${bgMediaStatus.title.ifBlank { "Playing" }}"
+                        } else {
+                            "Media3 runs as an Android Foreground Media Service so audio keeps playing when you switch apps or turn off your screen."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            OutlinedButton(onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                                Text("Enable Media Notification", color = NeonEmerald)
+                            }
+                        }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                val intent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            }
+                        }) {
+                            Text("App Battery Settings", color = ElectricCyan)
+                        }
+                        if (bgMediaStatus.active) {
+                            OutlinedButton(onClick = { MediaPlaybackBus.stopPlayback() }) {
+                                Text("Stop Media", color = MikasaCrimson)
+                            }
+                        }
+                    }
+                }
             }
             item {
                 GlassCard {

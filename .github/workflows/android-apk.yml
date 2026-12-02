@@ -72,8 +72,13 @@ jobs:
 
       - name: Restore or generate debug keystore
         shell: bash
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -s debug.keystore.base64 ] && [ ! -s debug.keystore ]; then
+          if [ -n "${DEBUG_KEYSTORE_BASE64:-}" ] && [ ! -s debug.keystore ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore || rm -f debug.keystore
+            echo "Restored debug.keystore from repository secret."
+          elif [ -s debug.keystore.base64 ] && [ ! -s debug.keystore ]; then
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
           fi
           if [ ! -s debug.keystore ]; then

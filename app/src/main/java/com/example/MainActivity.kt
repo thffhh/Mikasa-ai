@@ -9,14 +9,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -27,8 +30,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Window
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider
@@ -79,6 +87,7 @@ import com.example.data.repository.WorkspaceRepository
 import com.example.data.repository.attemptAutoSignIn
 import com.example.data.repository.authStateFlow
 import com.example.data.repository.safeAuthOrNull
+import com.example.media.MediaPlaybackBus
 import com.example.ui.components.ConfirmationActionDialog
 import com.example.ui.screens.AdminControlScreen
 import com.example.ui.screens.AppsDiscoveryScreen
@@ -98,8 +107,11 @@ import com.example.ui.screens.TasksScreen
 import com.example.ui.screens.UniverseHubScreen
 import com.example.ui.screens.WorkspaceScreen
 import com.example.ui.screens.YouTubeWorkspaceScreen
+import com.example.ui.theme.AmberSignal
 import com.example.ui.theme.CharcoalElevated
 import com.example.ui.theme.MikasaAITheme
+import com.example.ui.theme.MikasaCrimson
+import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.TextPrimary
@@ -225,6 +237,7 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
     val pendingAction by viewModel.pendingAction.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val requestedRoute by viewModel.requestedRoute.collectAsStateWithLifecycle()
+    val bgMediaStatus by MediaPlaybackBus.status.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     fun navigateToRoute(route: String) {
@@ -403,74 +416,136 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = "home"
-                    ) {
-                        composable("home") {
-                            HomeScreen(
-                                viewModel = viewModel,
-                                onNavigate = { navigateToRoute(it) }
-                            )
+                Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = "home"
+                        ) {
+                            composable("home") {
+                                HomeScreen(
+                                    viewModel = viewModel,
+                                    onNavigate = { navigateToRoute(it) }
+                                )
+                            }
+                            composable("chat") {
+                                ChatScreen(viewModel = viewModel)
+                            }
+                            composable("apps") {
+                                AppsDiscoveryScreen(
+                                    viewModel = viewModel,
+                                    onOpenWorkspace = { navigateToRoute("workspace") },
+                                    onOpenYouTube = { navigateToRoute("youtube") }
+                                )
+                            }
+                            composable("workspace") {
+                                WorkspaceScreen(viewModel = viewModel)
+                            }
+                            composable("hub") {
+                                UniverseHubScreen(
+                                    isAdmin = isAdmin,
+                                    onNavigate = { navigateToRoute(it) }
+                                )
+                            }
+                            composable("youtube") {
+                                YouTubeWorkspaceScreen(viewModel = viewModel)
+                            }
+                            composable("media") {
+                                Media3PlayerScreen(viewModel = viewModel)
+                            }
+                            composable("voice") {
+                                LiveVoiceScreen(viewModel = viewModel)
+                            }
+                            composable("phone") {
+                                PhoneAssistantScreen(viewModel = viewModel)
+                            }
+                            composable("library") {
+                                LibraryScreen(viewModel = viewModel)
+                            }
+                            composable("research") {
+                                ResearchScreen(viewModel = viewModel)
+                            }
+                            composable("projects") {
+                                ProjectsScreen(viewModel = viewModel)
+                            }
+                            composable("tasks") {
+                                TasksScreen(viewModel = viewModel)
+                            }
+                            composable("memories") {
+                                MemoriesScreen(viewModel = viewModel)
+                            }
+                            composable("settings") {
+                                SettingsScreen(viewModel = viewModel)
+                            }
+                            composable("profile") {
+                                ProfileScreen(
+                                    viewModel = viewModel,
+                                    onOpenAdmin = { navigateToRoute("admin") }
+                                )
+                            }
+                            composable("admin") {
+                                AdminControlScreen(viewModel = viewModel)
+                            }
                         }
-                        composable("chat") {
-                            ChatScreen(viewModel = viewModel)
-                        }
-                        composable("apps") {
-                            AppsDiscoveryScreen(
-                                viewModel = viewModel,
-                                onOpenWorkspace = { navigateToRoute("workspace") },
-                                onOpenYouTube = { navigateToRoute("youtube") }
-                            )
-                        }
-                        composable("workspace") {
-                            WorkspaceScreen(viewModel = viewModel)
-                        }
-                        composable("hub") {
-                            UniverseHubScreen(
-                                isAdmin = isAdmin,
-                                onNavigate = { navigateToRoute(it) }
-                            )
-                        }
-                        composable("youtube") {
-                            YouTubeWorkspaceScreen(viewModel = viewModel)
-                        }
-                        composable("media") {
-                            Media3PlayerScreen(viewModel = viewModel)
-                        }
-                        composable("voice") {
-                            LiveVoiceScreen(viewModel = viewModel)
-                        }
-                        composable("phone") {
-                            PhoneAssistantScreen(viewModel = viewModel)
-                        }
-                        composable("library") {
-                            LibraryScreen(viewModel = viewModel)
-                        }
-                        composable("research") {
-                            ResearchScreen(viewModel = viewModel)
-                        }
-                        composable("projects") {
-                            ProjectsScreen(viewModel = viewModel)
-                        }
-                        composable("tasks") {
-                            TasksScreen(viewModel = viewModel)
-                        }
-                        composable("memories") {
-                            MemoriesScreen(viewModel = viewModel)
-                        }
-                        composable("settings") {
-                            SettingsScreen(viewModel = viewModel)
-                        }
-                        composable("profile") {
-                            ProfileScreen(
-                                viewModel = viewModel,
-                                onOpenAdmin = { navigateToRoute("admin") }
-                            )
-                        }
-                        composable("admin") {
-                            AdminControlScreen(viewModel = viewModel)
+                    }
+
+                    if (bgMediaStatus.active && currentRoute != "media") {
+                        Surface(
+                            color = CharcoalElevated,
+                            border = BorderStroke(1.dp, (if (bgMediaStatus.isPlaying) NeonEmerald else AmberSignal).copy(alpha = 0.65f)),
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("background_media_mini_bar")
+                                .clickable { navigateToRoute("media") }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SurroundSound,
+                                    contentDescription = null,
+                                    tint = if (bgMediaStatus.isPlaying) NeonEmerald else AmberSignal,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = bgMediaStatus.title.ifBlank { "Background Media3" },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (bgMediaStatus.isPlaying) "Playing in background · Tap to open" else "Paused in background",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { MediaPlaybackBus.togglePlayPause() },
+                                    modifier = Modifier.testTag("mini_bar_play_pause")
+                                ) {
+                                    Icon(
+                                        imageVector = if (bgMediaStatus.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = if (bgMediaStatus.isPlaying) "Pause" else "Play",
+                                        tint = NeonEmerald
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { MediaPlaybackBus.stopPlayback() },
+                                    modifier = Modifier.testTag("mini_bar_stop")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Stop background media",
+                                        tint = MikasaCrimson
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -79,6 +79,7 @@ import androidx.compose.runtime.setValue
 
 @Composable
 fun AuthScreen(
+    firebaseConfigured: Boolean = true,
     onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
@@ -238,6 +239,20 @@ fun AuthScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                if (!firebaseConfigured) {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        accentColor = MikasaCrimson
+                    ) {
+                        Text(
+                            text = "Firebase config missing in this APK build (app/google-services.json not bundled). Install the APK exported from AI Studio or add GOOGLE_SERVICES_JSON_BASE64 in GitHub Secrets to enable Google Sign-In.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextPrimary
+                        )
+                    }
+                }
                 if (!errorMessage.isNullOrBlank()) {
                     GlassCard(
                         modifier = Modifier

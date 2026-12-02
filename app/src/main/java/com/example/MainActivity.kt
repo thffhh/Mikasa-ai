@@ -78,6 +78,7 @@ import com.example.data.ai.MikasaAiEngine
 import com.example.data.repository.WorkspaceRepository
 import com.example.data.repository.attemptAutoSignIn
 import com.example.data.repository.authStateFlow
+import com.example.data.repository.safeAuthOrNull
 import com.example.ui.components.ConfirmationActionDialog
 import com.example.ui.screens.AdminControlScreen
 import com.example.ui.screens.AppsDiscoveryScreen
@@ -105,8 +106,6 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.companionAccentColor
 import com.example.ui.viewmodel.MikasaViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 
 private data class TopNavItem(
     val route: String,
@@ -155,8 +154,17 @@ class MainActivity : ComponentActivity() {
 private fun MikasaRootApp() {
     val context = LocalContext.current
     val credentialManager = remember(context) { CredentialManager.create(context) }
-    val currentUser by Firebase.auth.authStateFlow()
-        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+    val firebaseAuth = remember(context) { safeAuthOrNull(context) }
+    if (firebaseAuth == null) {
+        AuthScreen(
+            firebaseConfigured = false,
+            onAuthSuccess = {}
+        )
+        return
+    }
+
+    val currentUser by firebaseAuth.authStateFlow()
+        .collectAsStateWithLifecycle(initialValue = firebaseAuth.currentUser)
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -170,7 +178,10 @@ private fun MikasaRootApp() {
 
     val user = currentUser
     if (user == null) {
-        AuthScreen(onAuthSuccess = {})
+        AuthScreen(
+            firebaseConfigured = true,
+            onAuthSuccess = {}
+        )
     } else {
         key(user.uid) {
             val viewModel: MikasaViewModel = viewModel(

@@ -51,4 +51,13 @@ class ExampleRobolectricTest {
         val nativeOnly = AppDiscoveryEngine.assessCompatibility("com.bkash.customerapp", "bKash", bankCategory)
         assertEquals(AppOperatingMode.NATIVE, nativeOnly.mode)
     }
+
+    @Test
+    fun `firebase auth guard never crashes on startup if unconfigured`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val result = runCatching {
+            com.example.data.repository.safeAuthOrNull(context)
+        }
+        assertTrue(result.isSuccess)
+    }
 }

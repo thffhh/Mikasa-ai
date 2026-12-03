@@ -530,9 +530,9 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
 
             item {
                 GlassCard(accentColor = MikasaCrimson) {
-                    Text("CHARACTER STUDIO · ADD OR UPDATE AI COMPANION", style = MaterialTheme.typography.labelSmall, color = MikasaCrimson)
+                    Text("COMPANION PROFILE & VOICE STUDIO", style = MaterialTheme.typography.labelSmall, color = MikasaCrimson)
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(value = newCharName, onValueChange = { newCharName = it }, label = { Text("Character name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharName, onValueChange = { newCharName = it }, label = { Text("Companion name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Female", "Male").forEach { g ->
@@ -578,9 +578,9 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
-                    Text("Voice is selected from voices installed on this device. A valid HTTPS GLB URL opens the interactive 3D viewer; large models may be slow on low-RAM phones. Avatar image remains the fallback.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Voice selection uses installed Android TTS voices. Mikasa is Female and Eren is Male; matching gender-labelled voices are preferred when the device exposes them, otherwise pitch and the device default voice are used.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     OutlinedButton(
-                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName) },
+                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName, newCharGender) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Preview Bangla Voice", color = ElectricCyan)

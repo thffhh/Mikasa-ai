@@ -582,6 +582,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     OutlinedTextField(value = newCharVoiceLanguage, onValueChange = { newCharVoiceLanguage = it.take(20) }, label = { Text("Voice language tag") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharVoiceAssetUrl, onValueChange = { newCharVoiceAssetUrl = it.take(500) }, label = { Text("Voice sample URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (viewModel.userEmail.equals("devineitachi6@gmail.com", ignoreCase = true)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { avatarAssetPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {

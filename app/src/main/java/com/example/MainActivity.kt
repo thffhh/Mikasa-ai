@@ -99,7 +99,7 @@ import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.LiveVoiceScreen
 import com.example.ui.screens.Media3PlayerScreen
 import com.example.ui.screens.MemoriesScreen
-import com.example.ui.screens.PhoneAssistantScreen
+import com.example.ui.screens.ScreenReaderAssistantScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProjectsScreen
 import com.example.ui.screens.ResearchScreen
@@ -458,7 +458,7 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                 LiveVoiceScreen(viewModel = viewModel)
                             }
                             composable("phone") {
-                                PhoneAssistantScreen(viewModel = viewModel)
+                                ScreenReaderAssistantScreen(viewModel = viewModel)
                             }
                             composable("library") {
                                 LibraryScreen(viewModel = viewModel)

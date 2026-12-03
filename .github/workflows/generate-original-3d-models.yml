@@ -53,7 +53,17 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Bundle generated original Mikasa and Eren 3D models"
-            git push origin "HEAD:$GITHUB_REF_NAME"
+            pushed=0
+            for attempt in 1 2 3; do
+              git fetch origin "$GITHUB_REF_NAME"
+              git rebase "origin/$GITHUB_REF_NAME"
+              if git push origin "HEAD:$GITHUB_REF_NAME"; then
+                pushed=1
+                break
+              fi
+              echo "Branch moved during push attempt $attempt; retrying on the latest head."
+            done
+            test "$pushed" = "1"
           fi
 
       - name: Upload GLB model artifacts

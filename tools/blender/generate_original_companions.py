@@ -1,3 +1,4 @@
+# Original procedural companion authoring source.
 """
 Generate original, procedural Mikasa/Eren 3D companion prototypes.
 Run with Blender 4.x:
@@ -251,6 +252,17 @@ def build_character(name, palette):
     curve_line(name + "_Mouth",
                [(-0.035, -0.164, 1.785), (0, -0.176, 1.778), (0.035, -0.164, 1.785)],
                0.0045, mouth_mat, arm, "head")
+    # Additional authored facial landmarks improve the silhouette and readability.
+    sphere(name + "_NoseBridge", (0, -0.158, 1.845), (0.025, 0.035, 0.060), skin, arm, "head", 20, 14)
+    sphere(name + "_NoseTip", (0, -0.188, 1.815), (0.028, 0.022, 0.020), skin, arm, "head", 20, 12)
+    for side, label in ((1, "L"), (-1, "R")):
+        sphere(name + "_Ear_" + label, (side * 0.198, -0.005, 1.855), (0.035, 0.045, 0.072), skin, arm, "head", 18, 12)
+        curve_line(name + "_LowerEyelid_" + label,
+                   [(side * 0.125, -0.166, 1.895), (side * 0.078, -0.181, 1.879), (side * 0.032, -0.166, 1.895)],
+                   0.004, skin, arm, "head")
+    curve_line(name + "_LowerLip",
+               [(-0.026, -0.169, 1.766), (0, -0.180, 1.760), (0.026, -0.169, 1.766)],
+               0.0055, skin, arm, "head")
 
     # Original hair cap and layered locks; silhouette differs between the two personas.
     sphere(name + "_HairCap", (0, 0.015, 2.035), (0.214, 0.18, 0.13), hair, arm, "head", 32, 20)

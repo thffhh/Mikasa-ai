@@ -345,7 +345,7 @@ class MikasaViewModel(
                     repository.appendMessage(convId, companion.id, "model", reply, emotion.label)
                     _aiStreamState.value = AiStreamUiState(isStreaming = false, emotion = emotion)
                     if (speakAloud) {
-                        voiceEngine.speak(reply, if (companion.voiceName.isNotBlank()) companion.voiceLanguageTag else langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat(), companion.voiceName)
+                        voiceEngine.speak(reply, if (companion.voiceName.isNotBlank()) companion.voiceLanguageTag else langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat(), companion.voiceName, companion.gender)
                     }
                     return@launch
                 }
@@ -419,7 +419,7 @@ class MikasaViewModel(
                 _aiStreamState.value = AiStreamUiState(isStreaming = false, streamingText = "", emotion = finalEmotion)
 
                 if (speakAloud && finalReply.isNotBlank()) {
-                    voiceEngine.speak(finalReply, if (companion.voiceName.isNotBlank()) companion.voiceLanguageTag else langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat(), companion.voiceName)
+                    voiceEngine.speak(finalReply, if (companion.voiceName.isNotBlank()) companion.voiceLanguageTag else langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat(), companion.voiceName, companion.gender)
                 }
             } catch (e: CancellationException) {
                 throw e

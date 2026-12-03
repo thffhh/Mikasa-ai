@@ -412,7 +412,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var editingCharacterId by remember { mutableStateOf("") }
     var newCharName by remember { mutableStateOf("") }
     var newCharGender by remember { mutableStateOf("Female") }
+    var newCharTagline by remember { mutableStateOf("Custom Admin Companion") }
+    var newCharPersonality by remember { mutableStateOf("") }
     var newCharPrompt by remember { mutableStateOf("") }
+    var newCharEnabled by remember { mutableStateOf(true) }
     var newCharVoicePitch by remember { mutableStateOf(1.1f) }
     var newCharVoiceRate by remember { mutableStateOf(1.0f) }
     var newCharVoiceName by remember { mutableStateOf("") }
@@ -522,7 +525,13 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                             FilterChip(selected = newCharGender == g, onClick = { newCharGender = g; newCharVoicePitch = if (g == "Female") 1.1f else 0.85f }, label = { Text(g) })
                         }
                     }
-                    OutlinedTextField(value = newCharPrompt, onValueChange = { newCharPrompt = it }, label = { Text("Personality & System Prompt") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharTagline, onValueChange = { newCharTagline = it.take(160) }, label = { Text("Companion tagline") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharPersonality, onValueChange = { newCharPersonality = it.take(600) }, label = { Text("Personality summary") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharPrompt, onValueChange = { newCharPrompt = it }, label = { Text("System Prompt") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Companion enabled", color = TextPrimary)
+                        Switch(checked = newCharEnabled, onCheckedChange = { newCharEnabled = it })
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text("Voice pitch · ${"%.2f".format(newCharVoicePitch)}", color = TextPrimary)
                     Slider(value = newCharVoicePitch, onValueChange = { newCharVoicePitch = it }, valueRange = 0.5f..1.5f)
@@ -559,8 +568,8 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         id = editingCharacterId,
                                         name = newCharName,
                                         gender = newCharGender,
-                                        tagline = "Custom Admin Companion",
-                                        personality = newCharPrompt.take(200),
+                                        tagline = newCharTagline,
+                                        personality = newCharPersonality.ifBlank { newCharPrompt.take(200) },
                                         systemPrompt = newCharPrompt,
                                         voicePitch = newCharVoicePitch.toDouble(),
                                         voiceRate = newCharVoiceRate.toDouble(),
@@ -569,12 +578,15 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         avatarImageUrl = newCharAvatarImageUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         avatarModelUrl = newCharAvatarModelUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
-                                        enabled = true
+                                        enabled = newCharEnabled
                                     )
                                 )
                                 editingCharacterId = ""
                                 newCharName = ""
+                                newCharTagline = "Custom Admin Companion"
+                                newCharPersonality = ""
                                 newCharPrompt = ""
+                                newCharEnabled = true
                                 newCharVoicePitch = if (newCharGender == "Female") 1.1f else 0.85f
                                 newCharVoiceRate = 1.0f
                                 newCharVoiceName = ""
@@ -600,7 +612,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         editingCharacterId = c.id
                         newCharName = c.name
                         newCharGender = c.gender
+                        newCharTagline = c.tagline
+                        newCharPersonality = c.personality
                         newCharPrompt = c.systemPrompt
+                        newCharEnabled = c.enabled
                         newCharVoicePitch = c.voicePitch.toFloat()
                         newCharVoiceRate = c.voiceRate.toFloat()
                         newCharVoiceName = c.voiceName

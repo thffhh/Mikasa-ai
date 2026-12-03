@@ -63,6 +63,8 @@ class MikasaAiEngine {
                         "device_telemetry",
                         "set_alarm",
                         "draft_sms",
+                        "send_ai_message",
+                        "request_ai_call",
                         "create_task",
                         "youtube_search",
                         "github_research",
@@ -186,6 +188,8 @@ class MikasaAiEngine {
                 - device_telemetry: check battery, storage, RAM, or Android OS info
                 - set_alarm: set an alarm or timer (put HH:MM in messageBody, label in targetAppOrQuery)
                 - draft_sms: prepare an SMS message (put recipient in recipient, text in messageBody)
+                - send_ai_message: send a message request to another MIKASA user (put their exact Firebase Auth UID in recipient, message text in messageBody, and recipient companion id mikasa or eren in companionTarget). The owner must approve before sending.
+                - request_ai_call: request an audio call with another MIKASA user (put their exact Firebase Auth UID in recipient and recipient companion id in companionTarget). This is only an invitation; the other user must accept.
                 - create_task: create a todo task (put task title in targetAppOrQuery)
                 - youtube_search: search YouTube workspace (put query in targetAppOrQuery)
                 - github_research: search GitHub repositories (put query in targetAppOrQuery)

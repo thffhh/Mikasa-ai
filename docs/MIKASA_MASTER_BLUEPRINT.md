@@ -22,7 +22,7 @@ Core principles:
 ## Experience and navigation
 
 Main destinations:
-1. Home / Companion — lightweight Mikasa or Eren portrait avatar (2D image, circular crop), conversation, quick actions, and status.
+1. Home / Companion — lightweight Mikasa or Eren energy circle (2D image, circular crop), conversation, quick actions, and status.
 2. Chat & Live Voice — text, push-to-talk, turn-based voice, optional hands-free mode.
 3. Phone Center — notification summaries, approved device actions, app shortcuts, screen understanding.
 4. Agent Tasks — task plans, steps, approval queue, progress, history, cancel/pause.
@@ -32,7 +32,7 @@ Main destinations:
 8. Personal Space — notes, journal, memory, files selected by the user, knowledge search.
 9. Smart Life — expenses, travel, study, language practice, shopping comparisons, family lists.
 10. Devices — Bluetooth status, supported smart-home integrations, NFC and sensors where present.
-11. Companion Profiles — avatar image, personality, voice, language, and profile selection.
+11. Companion Profiles — energy-circle color, personality, voice, language, and profile selection.
 12. Admin & Settings — API providers, privacy, storage, diagnostics, feature flags, export/delete data.
 
 ## Companion personas
@@ -46,7 +46,7 @@ Main destinations:
 
 ## Real 3D character requirements
 
-Do not ship a static image pretending to be a 3D character. This entire 3D pipeline is deferred. Do not load GLB models, run a 3D renderer, play character animations, or expose animation/facial-rig controls in the active app. Use the existing 2D portrait avatar assets with a circular crop; if an image is missing, show a neutral circular initials fallback. A static 2D avatar is intentional and must not be described as 3D.
+Do not ship a static image pretending to be a 3D character. This entire 3D pipeline is deferred. Do not load GLB models, run a 3D renderer, play character animations, or expose animation/facial-rig controls in the active app. Use the existing energy-circle visual assets with a circular crop; if an image is missing, show a neutral circular initials fallback. A static 2D avatar is intentional and must not be described as 3D.
 
 Supported asset formats:
 - GLB/glTF 2.0 as the preferred runtime format.
@@ -83,7 +83,7 @@ Asset sourcing:
 
 ## Original character production — no downloaded anime/game models
 
-DEFERRED: full 3D character production is not part of the current product direction. The active product uses lightweight 2D portrait avatars only. The product target is two original, studio-created character identities: Mikasa and Eren. Do not use scraped, ripped, downloaded fan models, or unlicensed anime/game assets as the shipped character models. Public tutorials and technical documentation may be consulted, but the actual character meshes, rigs, textures, materials, facial shapes, and animation clips must be authored for this project.
+DEFERRED: full 3D character production is not part of the current product direction. The active product uses energy-circle companion visual only. The product target is two original, studio-created character identities: Mikasa and Eren. Do not use scraped, ripped, downloaded fan models, or unlicensed anime/game assets as the shipped character models. Public tutorials and technical documentation may be consulted, but the actual character meshes, rigs, textures, materials, facial shapes, and animation clips must be authored for this project.
 
 Production pipeline:
 1. Create original character concept sheets and turnarounds for front/side/back, proportions, face, hair, clothing, color palette, and accessories. Avoid copying protected character designs or logos.
@@ -97,7 +97,7 @@ Production pipeline:
 9. Test on the actual Infinix Hot 11S / Android 11 baseline. Provide quality tiers and fallback only when the device cannot sustain the full scene.
 
 Original asset acceptance gates:
-- Current release acceptance: the companion is a 2D avatar portrait, not a 3D model. Avoid a model viewer, animated scene, placeholder 3D box, or decorative orbital animation.
+- Current release acceptance: the companion is a energy circle, not a 3D model. Avoid a model viewer, animated scene, placeholder 3D box, or decorative orbital animation.
 - A model is not "animated" unless its skeleton or morph targets visibly animate in the running app.
 - Facial emotion and lip sync require real facial morph targets/rig controls; audio amplitude mouth flapping is only a fallback and must be labeled approximate.
 - Attention tracking must use real eye/head rig controls. Camera-based user gaze tracking is optional and off by default; normal attention behavior must work without camera access.

@@ -323,6 +323,58 @@ def build_character(name, palette):
     curve_line(name + "_Collar", [(-0.10, -0.13, 1.55), (0, -0.15, 1.48), (0.10, -0.13, 1.55)], 0.012, accent, arm, "chest")
     curve_line(name + "_JacketSeam", [(0, -0.14, 1.45), (0, -0.145, 1.25), (0, -0.12, 1.05)], 0.004, accent, arm, "chest")
 
+    # Original anime-grade polish: layered eye highlights, eyelid rims, hair strand ribbons,
+    # costume panels and unique silhouette accents. These are authored meshes, not downloaded assets.
+    highlight = material(name + "_EyeHighlight", (1.0, 0.98, 0.92), metallic=0.0, roughness=0.12)
+    lash = material(name + "_Lash", palette["hair"], roughness=0.42)
+    for side, label in ((1, "L"), (-1, "R")):
+        # Larger stylized anime eyes with layered iris, pupil and two catchlights.
+        sphere(name + "_AnimeEyeOuter_" + label, (side * 0.078, -0.160, 1.91), (0.050, 0.020, 0.034), eye_white, arm, "eye." + label, 24, 16)
+        sphere(name + "_AnimeIris_" + label, (side * 0.078, -0.181, 1.91), (0.024, 0.012, 0.028), iris, arm, "eye." + label, 20, 14)
+        sphere(name + "_AnimePupil_" + label, (side * 0.078, -0.192, 1.91), (0.010, 0.007, 0.018), pupil, arm, "eye." + label, 16, 10)
+        sphere(name + "_EyeCatchlight_" + label, (side * 0.069, -0.199, 1.922), (0.006, 0.004, 0.008), highlight, arm, "eye." + label, 12, 8)
+        sphere(name + "_EyeCatchlightSmall_" + label, (side * 0.087, -0.198, 1.900), (0.0035, 0.003, 0.0045), highlight, arm, "eye." + label, 10, 8)
+        curve_line(name + "_UpperLash_" + label,
+                   [(side * 0.128, -0.170, 1.916), (side * 0.078, -0.184, 1.947), (side * 0.030, -0.170, 1.916)],
+                   0.0065, lash, arm, "head")
+        # Individually modeled tapered-looking locks add a strand-based anime hair silhouette.
+        for strand in range(3):
+            x = side * (0.105 + strand * 0.025)
+            capsule(name + "_HairStrand_" + label + "_" + str(strand),
+                    (x, -0.105 + strand * 0.012, 2.075 - strand * 0.012),
+                    (x * 0.84, -0.145, 1.88 - strand * 0.025),
+                    0.012 + strand * 0.002, hair, arm, "head", 12)
+
+    # Original layered costume design: asymmetric shoulder mantle, fitted panel seams,
+    # decorative piping and small metal clasps. No franchise logos or copied insignia.
+    mantle = material(name + "_Mantle", palette["mantle"], roughness=0.72)
+    piping = material(name + "_Piping", palette["piping"], metallic=0.28, roughness=0.38)
+    for side, label in ((1, "L"), (-1, "R")):
+        capsule(name + "_ShoulderMantle_" + label,
+                (side * 0.20, 0.025, 1.53), (side * 0.28, 0.045, 1.34),
+                0.065, mantle, arm, "chest", 16)
+        curve_line(name + "_TailoredPanel_" + label,
+                   [(side * 0.13, -0.147, 1.42), (side * 0.16, -0.151, 1.24), (side * 0.12, -0.132, 1.04)],
+                   0.0045, piping, arm, "chest")
+        sphere(name + "_MantleClasp_" + label, (side * 0.205, -0.118, 1.49),
+               (0.016, 0.010, 0.020), buckle, arm, "chest", 12, 8)
+
+    # Persona-specific original accessories, deliberately distinct from the reference fan models.
+    if name == "Mikasa":
+        # Her new signature is a dark teal shoulder mantle and a small star-shaped hair pin.
+        pin = material(name + "_HairPin", (0.78, 0.66, 0.40), metallic=0.68, roughness=0.25)
+        sphere(name + "_HairPinCenter", (0.145, -0.125, 2.005), (0.018, 0.010, 0.018), pin, arm, "head", 12, 8)
+        for idx in range(4):
+            angle = idx * math.pi / 2
+            sphere(name + "_HairPinRay_" + str(idx),
+                   (0.145 + math.cos(angle) * 0.022, -0.126, 2.005 + math.sin(angle) * 0.022),
+                   (0.006, 0.006, 0.012), pin, arm, "head", 10, 8)
+    else:
+        # Eren's new signature is a high-collar jacket, layered side-swept fringe and ear cuff.
+        collar = material(name + "_HighCollar", (0.10, 0.16, 0.17), metallic=0.05, roughness=0.62)
+        loft(name + "_HighCollar", [(1.55, 0.105, 0.105), (1.62, 0.12, 0.11), (1.68, 0.095, 0.09)], collar, arm, "chest", 28)
+        sphere(name + "_EarCuff", (-0.202, -0.025, 1.86), (0.012, 0.018, 0.025), buckle, arm, "head", 12, 8)
+
     # Animation clips. These are genuine armature actions exported as glTF animations.
     add_action(arm, "Idle_Breathing", [
         (1, {"chest": (0, 0, 0), "head": (0, 0, 0)}),
@@ -409,12 +461,14 @@ def build_character(name, palette):
 
 OUTPUT_DIR = args_after_separator()
 MIKASA = {
-    "skin": (0.82, 0.57, 0.47), "hair": (0.12, 0.035, 0.045),
-    "cloth": (0.16, 0.20, 0.28), "accent": (0.58, 0.12, 0.20), "iris": (0.34, 0.16, 0.20)
+    "skin": (0.88, 0.65, 0.55), "hair": (0.075, 0.105, 0.13),
+    "cloth": (0.13, 0.19, 0.22), "accent": (0.20, 0.48, 0.47), "iris": (0.36, 0.20, 0.27),
+    "mantle": (0.10, 0.27, 0.29), "piping": (0.66, 0.57, 0.39)
 }
 EREN = {
-    "skin": (0.76, 0.51, 0.40), "hair": (0.20, 0.12, 0.075),
-    "cloth": (0.20, 0.22, 0.19), "accent": (0.72, 0.43, 0.16), "iris": (0.20, 0.32, 0.23)
+    "skin": (0.78, 0.56, 0.46), "hair": (0.10, 0.16, 0.15),
+    "cloth": (0.15, 0.19, 0.22), "accent": (0.53, 0.36, 0.20), "iris": (0.20, 0.38, 0.32),
+    "mantle": (0.18, 0.25, 0.28), "piping": (0.72, 0.53, 0.29)
 }
 
 build_character("Mikasa", MIKASA)

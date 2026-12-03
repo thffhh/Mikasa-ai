@@ -6,6 +6,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
@@ -56,8 +57,7 @@ class AiCommunicationRepository(
         auth.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Sign in before using AI-to-AI communication.")
 
-    private fun requireCompanion(id: String): String =
-        id.takeIf { it == "mikasa" || it == "eren" }
+    private suspend fun <T> execute(block: suspend () -> T): Result<T> = try {\n        Result.success(block())\n    } catch (error: CancellationException) {\n        throw error\n    } catch (error: Exception) {\n        Result.failure(error)\n    }\n\n    private fun requireCompanion(id: String): String =\n        id.takeIf { it == "mikasa" || it == "eren" }
             ?: throw IllegalArgumentException("Unknown companion.")
 
     suspend fun updatePreferences(allowMessages: Boolean, allowCalls: Boolean): Result<Unit> =
@@ -106,7 +106,7 @@ class AiCommunicationRepository(
         fromCompanionId: String,
         toCompanionId: String,
         body: String
-    ): Result<String> = runCatching {
+    ): Result<String> = execute {
         val senderUid = currentUid()
         require(recipientUid.isNotBlank() && recipientUid != senderUid) {
             "Choose another signed-in user."

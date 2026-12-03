@@ -630,7 +630,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         id = editingCharacterId,
                                         name = newCharName,
                                         gender = newCharGender,
-                                        tagline = newCharTagline,
+                                        tagline = newCharTagline.ifBlank { "AI Companion" },
                                         personality = newCharPersonality.ifBlank { newCharPrompt.take(200) },
                                         systemPrompt = newCharPrompt,
                                         voicePitch = newCharVoicePitch.toDouble(),

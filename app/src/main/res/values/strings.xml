@@ -11,5 +11,5 @@
     <string name="nav_hub">Universe</string>
     <string name="error_no_app_found">No compatible handler found on device.</string>
     <string name="mic_permission_rationale">Microphone access is required for live voice conversation with Mikasa and Eren.</string>
-    <string name="accessibility_service_description">When you enable this service, Mikasa can read visible non-password text from the current app and perform a button click or fill a text field only after you confirm that action. Screen text is kept temporarily in memory and is not saved by this service.</string>
+    <string name="accessibility_service_description">When you enable this service, Mikasa can read visible non-password text from the current app. That text is included in an AI request only when you ask Mikasa about your current screen. A button click or text-field entry requires your confirmation. Screen text is kept temporarily in memory and is not saved by this service.</string>
 </resources>

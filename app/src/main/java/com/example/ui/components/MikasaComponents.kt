@@ -55,7 +55,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -255,11 +254,27 @@ private fun CompanionModelViewer(
                         </body>
                         </html>
                     """.trimIndent()
+                    tag = "$safeModelUrl|$modelName"
                     loadDataWithBaseURL("https://modelviewer.dev/", html, "text/html", "UTF-8", null)
                     webViewRef = this
                 }
             },
-            update = { }
+            update = { view ->
+                val currentKey = "$safeModelUrl|$modelName"
+                if (view.tag != currentKey) {
+                    view.tag = currentKey
+                    val escapedUrl = escapeHtmlAttribute(safeModelUrl)
+                    val escapedName = escapeHtmlAttribute(modelName)
+                    val html = """
+                        <!doctype html><html><head>
+                        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+                        <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}</style>
+                        <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+                        </head><body><model-viewer src="$escapedUrl" alt="$escapedName 3D companion" camera-controls auto-rotate rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="0.8" loading="eager"></model-viewer></body></html>
+                    """.trimIndent()
+                    view.loadDataWithBaseURL("https://modelviewer.dev/", html, "text/html", "UTF-8", null)
+                }
+            }
         )
     }
 }

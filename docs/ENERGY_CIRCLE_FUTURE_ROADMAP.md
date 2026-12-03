@@ -1,0 +1,64 @@
+# Mikasa AI — Energy Circle product direction and future roadmap
+
+**Decision (2026-12-04):** Blender, 3D models, rigging, facial morphs, lip-sync animation, body-language animation, virtual wardrobe, and animated character scenes are excluded from the active product scope. Do not build or reintroduce them unless the user explicitly changes this decision.
+
+## Companion presentation
+
+- Show only an abstract energy circle for Mikasa and Eren. Never show a portrait, avatar, profile photo, initials, or character image.
+- The energy circle is the primary companion visual, not a picture inside a circle.
+- Use Mikasa's crimson/pink energy palette and Eren's blue/cyan energy palette.
+- Reflect Ready, Listening, Thinking, Speaking, and error states through restrained color/intensity changes.
+- Keep the floating energy circle static in low-power contexts; animate only the main visible companion orb and pause it when the screen is not visible.
+- No GLB downloads, 3D renderer, Blender pipeline, character animation, or wardrobe in the active product.
+- Keep the companion name, female/male persona identity, voice profile, and switcher. No voice cloning or identity impersonation.
+
+## Product priority: build the useful assistant, not the animated character
+
+### P0 — Core assistant reliability
+1. Conversation continuity and user-editable memory.
+2. Capability Manager with honest states: Available, Permission Needed, Setup Needed, Offline, Coming Soon.
+3. Safe multi-step Agent Tasks: plan, preview, approve, execute, progress, cancel, recover, and audit.
+4. Phone Center: permission inventory, battery/storage/network status, app shortcuts, and guided troubleshooting.
+5. Privacy Center: permission explanations, pause switches, private/guest mode, data export and deletion.
+6. Bangla/Banglish/English conversation, text-to-speech, voice input, and explicit microphone controls.
+
+### P1 — Everyday intelligence
+7. Consent-gated AI-to-AI messaging and audio-call invitations between signed-in users' Mikasa/Eren companions; both users opt in, recipients accept/decline, and blocking/rate limits are required before public rollout. Live audio requires a separate WebRTC implementation.\n8. Smart reminders with date/time and optional opt-in geofences.
+9. Notification intelligence: user-selected apps, summaries, priority filters, quiet hours.
+10. Daily briefing: tasks, reminders, opted-in calendar/weather, battery and device status.
+11. Goal-to-Action: turn a goal into milestones, tasks, and scheduled reminders.
+12. Personal Knowledge Vault: selected notes/files, OCR, tags, search, source references.
+13. Learning assistant: saved explanations, flashcards, quizzes, spaced repetition.
+14. Expense tracker and budget summaries with manual or explicitly authorized data entry.
+15. Travel planner, packing/document checklists, translation and offline notes.
+16. Shopping comparison and family/shared lists; purchases remain manual.
+
+### P2 — Phone automation and smart life
+16. App-to-app workflows using official Android intents and share sheets.
+17. Accessibility screen understanding only after explicit opt-in; never read password fields or silently submit forms.
+18. Notification actions and quick replies only where Android/app APIs permit and user confirms.
+19. Contextual routines for time, charging, Wi-Fi, headset, NFC and manual triggers.
+20. Device diagnostics and troubleshooting for battery, storage, Bluetooth, Wi-Fi and permissions.
+21. Local AI mode for offline notes, reminders, cached knowledge and basic commands.
+22. Smart-home integration through a user-configured Home Assistant/MQTT connection.
+23. Multi-device continuity and QR pairing with explicit approval.
+
+### P3 — Advanced personal assistant
+24. Deep research with source citations and saved reading lists.
+25. Meeting preparation, user-started recording where lawful, transcript and action items.
+26. Email/calendar assistance through connected accounts; draft first and ask before sending or editing.
+27. Live translation and pronunciation coaching.
+28. Camera vision, document scan, QR/barcode and translation overlay, only when user starts the camera flow.
+29. Smart SOS with user-selected trusted contacts and confirmation.
+30. Offline emergency kit and secure personal document vault.
+31. Media3 playback, background audio and picture-in-picture where supported.
+32. Vehicle mode, headset companion and accessibility suite.
+
+## Delivery rules
+
+- Do not mark a feature Available until its implementation, permission/setup path, tests and runtime behavior are verified.
+- Use Android 11 as the minimum baseline and optimize for entry/mid-range devices: low memory, no background rendering, bounded caches, battery-aware services.
+- Keep sensitive actions behind explicit confirmation: sending messages, calling, deleting, purchases, sharing location, changing security settings, or controlling external devices.
+- No hidden microphone, camera, screen, notification, or location collection.
+- Do not claim full-phone control or bypass another app's sandbox, permissions, DRM or security.
+- Build in small independently testable phases. The roadmap is a backlog, not a claim that every feature already exists.

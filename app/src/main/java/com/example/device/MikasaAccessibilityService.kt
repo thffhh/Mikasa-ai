@@ -29,12 +29,18 @@ object ScreenContextStore {
 
     internal fun attach(service: MikasaAccessibilityService) {
         activeService = service
-        _snapshot.value = _snapshot.value.copy(connected = true)
+        _snapshot.value = ScreenContextSnapshot(connected = true)
     }
 
     internal fun detach(service: MikasaAccessibilityService) {
-        if (activeService === service) activeService = null
-        _snapshot.value = _snapshot.value.copy(connected = false)
+        if (activeService === service) {
+            activeService = null
+            _snapshot.value = ScreenContextSnapshot()
+        }
+    }
+
+    internal fun clearForOwnApp() {
+        _snapshot.value = ScreenContextSnapshot(connected = activeService != null)
     }
 
     internal fun publish(packageName: String, text: String) {
@@ -72,13 +78,25 @@ class MikasaAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        val packageName = event.packageName?.toString().orEmpty()
-        if (packageName.isBlank() || packageName == this.packageName) return
+        val eventPackage = event.packageName?.toString().orEmpty()
+        if (eventPackage.isBlank()) return
 
         val root = rootInActiveWindow ?: return
+        val activePackage = root.packageName?.toString().orEmpty()
+        if (activePackage.isBlank()) return
+
+        // Never associate an event from one app with another app's active window.
+        if (eventPackage != activePackage) return
+
+        // Clear the previous app's text while Mikasa itself is foregrounded.
+        if (activePackage == packageName) {
+            ScreenContextStore.clearForOwnApp()
+            return
+        }
+
         val output = StringBuilder()
         appendVisibleText(root, output, 0)
-        ScreenContextStore.publish(packageName, output.toString())
+        ScreenContextStore.publish(activePackage, output.toString())
     }
 
     private fun appendVisibleText(node: AccessibilityNodeInfo?, output: StringBuilder, depth: Int) {
@@ -107,6 +125,7 @@ class MikasaAccessibilityService : AccessibilityService() {
         val cleanLabel = label.trim()
         if (cleanLabel.isBlank()) return false
         val root = rootInActiveWindow ?: return false
+        if (!isCurrentCapturedWindow(root)) return false
         val matches = mutableListOf<AccessibilityNodeInfo>()
         collectMatchingNodes(root, cleanLabel, matches, predicate = { node ->
             node.isClickable && !node.isPassword
@@ -119,6 +138,7 @@ class MikasaAccessibilityService : AccessibilityService() {
         val cleanLabel = label.trim()
         if (cleanLabel.isBlank()) return false
         val root = rootInActiveWindow ?: return false
+        if (!isCurrentCapturedWindow(root)) return false
         val matches = mutableListOf<AccessibilityNodeInfo>()
         collectMatchingNodes(root, cleanLabel, matches, predicate = { node ->
             node.isEditable && !node.isPassword
@@ -128,6 +148,16 @@ class MikasaAccessibilityService : AccessibilityService() {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
         return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    private fun isCurrentCapturedWindow(root: AccessibilityNodeInfo): Boolean {
+        val captured = ScreenContextStore.snapshot.value
+        val rootPackage = root.packageName?.toString().orEmpty()
+        return captured.connected &&
+            captured.text.isNotBlank() &&
+            captured.packageName.isNotBlank() &&
+            rootPackage == captured.packageName &&
+            System.currentTimeMillis() - captured.updatedAt in 0..60_000L
     }
 
     private fun collectMatchingNodes(

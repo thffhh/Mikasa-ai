@@ -1,10 +1,10 @@
-# Mikasa AI — Avatar-first product direction and future roadmap
+# Mikasa AI — energy-circle-first product direction and future roadmap
 
 **Decision (2026-12-04):** Stop spending development effort on Blender, 3D models, rigging, facial morphs, lip-sync animation, body-language animation, virtual wardrobe, and animated character scenes. These are deferred, not release blockers.
 
 ## Companion presentation
 
-- Show Mikasa/Eren as lightweight 2D portrait avatars only.
+- Show Mikasa/Eren as energy-circle companion visual only.
 - Crop the portrait to a clean circle; do not put it inside a 3D viewport, animated frame, orbital HUD, or placeholder card.
 - If an avatar image is unavailable, show a simple circular initials fallback.
 - Keep companion name, short status (Ready / Listening / Speaking / Thinking), and a simple switch between Mikasa and Eren.

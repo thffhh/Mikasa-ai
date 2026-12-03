@@ -21,7 +21,7 @@ This plan tracks the integrated product upgrade. It is intentionally test-gated:
 | 3. Voice intelligence | Language selection, speech recognition, TTS voice discovery/selection, companion voice profiles and lifecycle handling | Voice permission is explicit; installed TTS voices can be selected per companion; recognizer cancellation prevents late results after leaving Live Voice; unsupported voices fall back with a message | Core controls implemented; custom provider, wake-word and continuous conversation remain planned |
 | 4. Internal workspace | In-app browser/windows, Media3 playback, background audio, navigation and session continuity | Media continues only through the media service; WebViews disable file/content access, popups and mixed content; Safe Browsing is enabled where supported | Existing workspace plus WebView hardening; device validation remains |
 | 5. 3D companion | Optional HTTPS GLB viewer, 2D fallback, expression states and lip-sync | GLB renders through Google model-viewer in a restricted WebView; portrait fallback remains visible if the 3D asset fails; no model download is bundled | Optional GLB viewer and image fallback implemented; lip-sync/animation mapping, asset size validation and on-device performance tests remain |
-| 6. Admin control center | Model/API configuration, editable companion profiles, installed TTS voice selection, HTTPS avatar image/GLB URLs, feature flags and audit | Admin-only writes; secrets remain local or server-side; asset URLs are HTTPS-only; profile changes are versioned | Voice/asset configuration and existing-profile editing implemented; direct upload/storage pipeline and custom voice provider remain |
+| 6. Admin control center | Model/API configuration, editable companion profiles, installed TTS voice selection, avatar/GLB/voice-sample uploads, feature flags and audit | Admin-only writes; secrets remain local or server-side; Storage rules cap avatar at 5 MB, GLB at 20 MB and audio sample at 15 MB; profile changes are versioned | Upload UI, Firebase Storage SDK and rules added; Storage uploads currently owner-only because Storage rules cannot read this app's named Firestore RBAC database; custom voice playback remains planned |
 | 7. Release hardening | Tests, security review, Android 11 device checks, APK and release notes | Debug APK CI succeeds; install/launch tested on target device; permissions and failure states documented | Planned |
 
 ## Immediate implementation sequence
@@ -45,3 +45,11 @@ This plan tracks the integrated product upgrade. It is intentionally test-gated:
 ## Definition of done
 
 A phase is not complete merely because its screen or settings exist. It must have working runtime behavior, graceful permission/error handling, tests or a documented device-validation checklist, and a successful CI build on the exact PR head.
+
+## Firebase deployment requirements
+
+- Enable Cloud Storage for Firebase in the same Firebase project before using the new upload buttons.
+- Deploy the repository's updated `firestore.rules` to the app's named Firestore database. The added companion fields must be allowed by its `hasOnly` checks.
+- Deploy `storage.rules` to the Firebase Storage bucket. Storage upload authorization is intentionally restricted to the verified owner email until trusted admin custom claims are provisioned: Cloud Storage Rules can only consult the default Firestore database, while this app stores its RBAC collection in a named database.
+- Avatar uploads are limited to 5 MB, GLB uploads to 20 MB and voice samples to 15 MB. Uploaded voice samples are stored as assets only; they are not automatically a custom TTS voice.
+- If Firebase Storage is not enabled or rules are not deployed, uploads will fail safely; HTTPS URL configuration remains available.

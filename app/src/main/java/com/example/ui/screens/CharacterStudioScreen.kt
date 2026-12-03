@@ -99,7 +99,7 @@ private fun characterViewerHtml(modelUrl: String): String {
             const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 100);
             camera.position.set(0, 1.35, 3.55);
             const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false, powerPreference:'low-power'});
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
             renderer.outputColorSpace = THREE.SRGBColorSpace;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 1.05;
@@ -136,6 +136,20 @@ private fun characterViewerHtml(modelUrl: String): String {
             let eyeLeft = null, eyeRight = null, headBone = null;
             let gazeX = 0, gazeY = 0;
             const clock = new THREE.Clock();
+            let qualityMode = 'low';
+            let pageActive = !document.hidden;
+            let animationFrame = 0;
+
+            window.setQuality = mode => {
+              const requested = String(mode || 'low').toLowerCase();
+              qualityMode = ['low','medium','high'].includes(requested) ? requested : 'low';
+              const pixelRatio = qualityMode === 'high' ? 1.5 : qualityMode === 'medium' ? 1.2 : 1.0;
+              renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatio));
+              renderer.shadowMap.enabled = qualityMode !== 'low';
+              keyLight.castShadow = qualityMode === 'high';
+              renderer.setSize(Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight), false);
+              return qualityMode;
+            };
 
             function resize() {
               const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
@@ -249,14 +263,31 @@ private fun characterViewerHtml(modelUrl: String): String {
             });
 
             function render() {
-              requestAnimationFrame(render);
+              if (!pageActive) return;
+              animationFrame = requestAnimationFrame(render);
               if (mixer) mixer.update(Math.min(clock.getDelta(), 0.05));
               if (eyeLeft) { eyeLeft.rotation.y = gazeX * 0.34; eyeLeft.rotation.x = -gazeY * 0.20; }
               if (eyeRight) { eyeRight.rotation.y = gazeX * 0.34; eyeRight.rotation.x = -gazeY * 0.20; }
               controls.update();
               renderer.render(scene, camera);
             }
+            document.addEventListener('visibilitychange', () => {
+              pageActive = !document.hidden;
+              if (pageActive) {
+                clock.start();
+                render();
+              } else if (animationFrame) {
+                cancelAnimationFrame(animationFrame);
+                animationFrame = 0;
+              }
+            });
+            window.addEventListener('pagehide', () => {
+              pageActive = false;
+              if (animationFrame) cancelAnimationFrame(animationFrame);
+              renderer.dispose();
+            }, {once:true});
             resize();
+            window.setQuality('low');
             render();
           </script>
         </body>
@@ -368,6 +399,7 @@ fun CharacterStudioScreen(
     var selectedClip by remember(selected.id, selected.version) { mutableStateOf(clips.firstOrNull()?.clip.orEmpty()) }
     var expression by remember(selected.id) { mutableStateOf("Neutral") }
     var attention by remember(selected.id) { mutableStateOf(0f) }
+    var graphicsQuality by remember(selected.id) { mutableStateOf("low") }
 
     fun runJs(source: String) {
         modelWebView?.post { modelWebView?.evaluateJavascript(source, null) }
@@ -425,6 +457,20 @@ fun CharacterStudioScreen(
             color = if (modelAvailable) Color(0xFF65D6A6) else Color(0xFFFFC66D),
             style = MaterialTheme.typography.labelMedium
         )
+
+        Text("Graphics quality · Low saves battery and memory", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("low", "medium", "high").forEach { quality ->
+                FilterChip(
+                    selected = graphicsQuality == quality,
+                    onClick = {
+                        graphicsQuality = quality
+                        runJs("window.setQuality && window.setQuality(" + JSONObject.quote(quality) + ");")
+                    },
+                    label = { Text(quality.replaceFirstChar { it.uppercase() }) }
+                )
+            }
+        }
 
         Text("Rig animation", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

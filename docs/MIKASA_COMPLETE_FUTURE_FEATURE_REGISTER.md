@@ -1,8 +1,8 @@
 # Mikasa AI — Complete Future Feature Register
 
-Status: product scope and roadmap, not a claim that every feature is implemented. Existing ideas are retained, but the 3D character/animation items are deferred by the avatar-first decision. The active companion uses a static circular 2D portrait. See `docs/AVATAR_FIRST_FUTURE_ROADMAP.md` for the current delivery priorities.
+Status: product scope and roadmap, not a claim that every feature is implemented. Existing ideas are retained, but the 3D character/animation items are deferred by the energy-circle-first decision. The active companion uses a static circular 2D portrait. See `docs/AVATAR_FIRST_FUTURE_ROADMAP.md` for the current delivery priorities.
 
-## Companion and character intelligence (3D/animation items deferred; 2D avatar only in active release)
+## Companion and character intelligence (3D/animation items deferred; energy circle only in active release)
 1. Attention System — eye gaze, head follow, listening focus, attention return, interruption awareness, and optional opt-in camera gaze.
 2. Character Customization — original 3D outfits, hairstyles, accessories, material palettes, expression style, voice, personality, and saved presets.
 3. Advanced Character Body Language — full-body gestures, hand movement, posture, nods, waves, natural transitions, and context-aware animation.

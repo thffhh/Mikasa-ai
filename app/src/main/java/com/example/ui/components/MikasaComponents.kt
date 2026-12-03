@@ -321,50 +321,25 @@ fun CompanionAvatarStage(
     onSwitchCompanion: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isEren = companion.id.equals("eren", ignoreCase = true)
-    val accent = if (isEren) ErenAzure else MikasaCrimson
+    val accent = if (companion.id.equals("eren", ignoreCase = true)) ErenAzure else MikasaCrimson
+    val status = when {
+        isSpeaking -> "Speaking"
+        isListening -> "Listening"
+        emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL -> "Thinking"
+        else -> "Ready"
+    }
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier.size(size + 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = ObsidianVoid,
-                border = BorderStroke(2.dp, accent),
-                shadowElevation = 8.dp,
-                modifier = Modifier.size(size)
-            ) {
-                Image(
-                    painter = painterResource(
-                        id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                    ),
-                    contentDescription = companion.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape)
-                )
-            }
-            Surface(
-                modifier = Modifier.align(Alignment.BottomEnd),
-                shape = CircleShape,
-                color = if (isSpeaking) NeonEmerald else if (isListening) ElectricCyan else accent,
-                border = BorderStroke(2.dp, ObsidianVoid)
-            ) {
-                Box(Modifier.size(13.dp))
-            }
-        }
+        EnergyCircle(
+            companionId = companion.id,
+            emotion = emotion,
+            isSpeaking = isSpeaking,
+            isListening = isListening,
+            size = size + 12.dp,
+            animate = true
+        )
         Spacer(modifier = Modifier.height(5.dp))
         Text(companion.name, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-        Text(
-            text = when {
-                isSpeaking -> "Speaking"
-                isListening -> "Listening"
-                emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL -> "Thinking"
-                else -> "Ready"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = accent
-        )
+        Text(status, style = MaterialTheme.typography.labelSmall, color = accent)
         if (onSwitchCompanion != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
@@ -377,22 +352,12 @@ fun CompanionAvatarStage(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CompanionPill(
-                        name = "Mikasa",
-                        avatarRes = R.drawable.img_mikasa_avatar,
-                        selected = !isEren,
-                        accent = MikasaCrimson,
-                        tag = "switch_mikasa_button",
-                        onClick = { onSwitchCompanion("mikasa") }
-                    )
-                    CompanionPill(
-                        name = "Eren",
-                        avatarRes = R.drawable.img_eren_avatar,
-                        selected = isEren,
-                        accent = ErenAzure,
-                        tag = "switch_eren_button",
-                        onClick = { onSwitchCompanion("eren") }
-                    )
+                    CompanionPill("Mikasa", !companion.id.equals("eren", true), MikasaCrimson, "switch_mikasa_button") {
+                        onSwitchCompanion("mikasa")
+                    }
+                    CompanionPill("Eren", companion.id.equals("eren", true), ErenAzure, "switch_eren_button") {
+                        onSwitchCompanion("eren")
+                    }
                 }
             }
         }
@@ -425,40 +390,23 @@ private fun AudioWaveBars(color: Color, phase: Float) {
 @Composable
 private fun CompanionPill(
     name: String,
-    avatarRes: Int,
     selected: Boolean,
     accent: Color,
     tag: String,
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .testTag(tag)
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick),
+        modifier = Modifier.testTag(tag).clip(RoundedCornerShape(50)).clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
         color = if (selected) accent.copy(alpha = 0.24f) else Color.Transparent,
         border = if (selected) BorderStroke(1.dp, accent.copy(alpha = 0.85f)) else null
     ) {
-        Row(
-            modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Image(
-                painter = painterResource(id = avatarRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-            )
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) TextPrimary else TextSecondary
-            )
-        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) TextPrimary else TextSecondary,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+        )
     }
 }
 

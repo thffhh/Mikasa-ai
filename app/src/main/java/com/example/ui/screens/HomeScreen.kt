@@ -139,7 +139,7 @@ fun HomeScreen(
         listOf(
             BentoModuleTile("Workspace", "${activeWindows.size} windows", "workspace", Icons.Rounded.Window, ElectricCyan),
             BentoModuleTile("My Apps", "Modes A/B/C", "apps", Icons.Rounded.Apps, NeonEmerald),
-            BentoModuleTile("3D Character", "Rig & animation studio", "character", Icons.Rounded.Psychology, MikasaCrimson),
+            BentoModuleTile("Automation", "Phone workflows & routines", "phone", Icons.Rounded.Psychology, MikasaCrimson),
             BentoModuleTile("YouTube", "Embed & AI Q&A", "youtube", Icons.Rounded.PlayCircle, MikasaCrimson),
             BentoModuleTile("Live Voice", "Speech + TTS", "voice", Icons.Rounded.Mic, CyberViolet),
             BentoModuleTile("Media3", "Audio & Video", "media", Icons.Rounded.Movie, AmberSignal),

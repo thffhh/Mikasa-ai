@@ -1,6 +1,8 @@
 package com.example.device
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Build
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +49,9 @@ object ScreenContextStore {
     fun goBack(): Boolean = activeService?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true
     fun scrollForward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     fun scrollBackward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+    fun clickVisibleControl(label: String): Boolean = activeService?.clickVisibleControl(label) == true
+    fun setTextInVisibleField(label: String, text: String): Boolean =
+        activeService?.setTextInVisibleField(label, text) == true
 
     private const val MAX_CAPTURE_CHARS = 6000
 }
@@ -87,6 +92,60 @@ class MikasaAccessibilityService : AccessibilityService() {
     internal fun scroll(action: Int): Boolean {
         val root = rootInActiveWindow ?: return false
         return root.performAction(action)
+    }
+
+    /** Clicks one uniquely matching visible control after explicit user confirmation. */
+    internal fun clickVisibleControl(label: String): Boolean {
+        val cleanLabel = label.trim()
+        if (cleanLabel.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        collectMatchingNodes(root, cleanLabel, matches) { node ->
+            node.isClickable && !node.isPassword
+        }
+        return matches.singleOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
+    /** Fills one uniquely matching editable field; it never presses Send or Submit. */
+    internal fun setTextInVisibleField(label: String, text: String): Boolean {
+        val cleanLabel = label.trim()
+        if (cleanLabel.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        collectMatchingNodes(root, cleanLabel, matches) { node ->
+            node.isEditable && !node.isPassword
+        }
+        val target = matches.singleOrNull() ?: return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    private fun collectMatchingNodes(
+        node: AccessibilityNodeInfo?,
+        label: String,
+        matches: MutableList<AccessibilityNodeInfo>,
+        predicate: (AccessibilityNodeInfo) -> Boolean,
+        depth: Int = 0
+    ) {
+        if (node == null || depth > MAX_DEPTH || matches.size > 1) return
+        if (node.isVisibleToUser && !node.isPassword && predicate(node)) {
+            val labels = buildList {
+                node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    node.hintText?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                }
+            }
+            if (labels.any { it.equals(label, ignoreCase = true) || it.contains(label, ignoreCase = true) }) {
+                matches.add(node)
+            }
+        }
+        for (index in 0 until node.childCount) {
+            if (matches.size > 1) break
+            collectMatchingNodes(node.getChild(index), label, matches, predicate, depth + 1)
+        }
     }
 
     override fun onInterrupt() = Unit

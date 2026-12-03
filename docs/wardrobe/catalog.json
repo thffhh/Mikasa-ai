@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "rig": "CompanionSkeleton",
+  "fitProfile": "mikasa-eren-humanoid-v1",
+  "items": [
+    {"id":"scout-uniform","name":"Scout Uniform","asset":"scout_uniform.glb","category":"uniform","characters":["mikasa","eren"],"features":["jacket","trousers","boots","belt","scarf"],"physicsProfile":"cloth-light","source":"original-blender-procedural"},
+    {"id":"night-casual","name":"Night Casual","asset":"night_casual.glb","category":"casual","characters":["mikasa","eren"],"features":["jacket","trousers","boots"],"physicsProfile":"cloth-light","source":"original-blender-procedural"}
+  ],
+  "uploadRules":{"acceptedFormats":["glb","gltf"],"maxFileSizeMb":20,"requiredRig":"CompanionSkeleton","requiredBones":["root","spine","chest","head","upper_arm.L","upper_arm.R","thigh.L","thigh.R"],"requireSkinnedMesh":true,"rejectExternalResourceUris":true}
+}

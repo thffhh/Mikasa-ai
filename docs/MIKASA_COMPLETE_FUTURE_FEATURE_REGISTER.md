@@ -1,8 +1,8 @@
 # Mikasa AI — Complete Future Feature Register
 
-Status: product scope and roadmap, not a claim that every feature is implemented. Existing ideas are retained, but the 3D character/animation items are deferred by the energy-circle-first decision. The active companion uses an abstract energy circle only; portraits and avatar images are removed. See `docs/AVATAR_FIRST_FUTURE_ROADMAP.md` for the current delivery priorities.
+Status: mixed implementation and roadmap register; individual features must be checked against the repository and release notes. The active companion uses an abstract Energy Circle only. Portraits, avatars, 3D character models, facial/body animation, lip sync, wardrobe, and Blender pipelines are excluded from the active product by explicit product decision. See `docs/ENERGY_CIRCLE_FUTURE_ROADMAP.md` for delivery priorities and `docs/AI_TO_AI_COMMUNICATION.md` for the new consent-gated communication feature.
 
-## Companion and character intelligence (3D/animation items deferred; energy circle only in active release)
+## Companion intelligence (Energy Circle only; no avatar/3D/character animation features)
 1. Attention System — eye gaze, head follow, listening focus, attention return, interruption awareness, and optional opt-in camera gaze.
 2. Character Customization — original 3D outfits, hairstyles, accessories, material palettes, expression style, voice, personality, and saved presets.
 3. Advanced Character Body Language — full-body gestures, hand movement, posture, nods, waves, natural transitions, and context-aware animation.
@@ -19,7 +19,7 @@ Status: product scope and roadmap, not a claim that every feature is implemented
 14. Interactive Story Mode — branching stories, role-play, and character-led learning with clear fictional framing.
 15. Dream Environment — relaxing, user-selected ambient virtual scenes and soundscapes.
 16. Companion Mini-Games — quizzes, memory games, puzzles, and language practice.
-17. Character Hobbies — drawing prompts, reading, music reactions, study breaks, and optional idle activities.
+15. Companion Hobbies — drawing prompts, reading, music reactions, study breaks, and optional idle activities.
 
 ## Personal intelligence and productivity
 18. Personal Intelligence Graph — user-approved links among notes, goals, people, projects, and events.
@@ -144,3 +144,12 @@ Status: product scope and roadmap, not a claim that every feature is implemented
 
 ## Delivery rule
 All entries above remain in the product backlog. They are not all implemented today. Do not prioritize 3D character production, animation, lip sync, facial rigs, or virtual wardrobe. Prioritize useful assistant capabilities according to `docs/AVATAR_FIRST_FUTURE_ROADMAP.md`. Ship features in tested phases and keep setup-dependent modules visibly labeled.
+
+
+## AI-to-AI communication (new active scope)
+- Consent-gated AI-to-AI text messages between two signed-in accounts.
+- Consent-gated audio-call invitations, with recipient accept/decline and sender cancellation.
+- Separate Mikasa/Eren identity selection at both ends.
+- Inbox and sent-items views, delivery/read/acceptance status, push notifications, contact invitations, block/report, and abuse throttling.
+- Live audio calls require a separately implemented WebRTC media/signaling stack; an accepted invitation is not itself a live call.
+- See `docs/AI_TO_AI_COMMUNICATION.md`. Initial repository transport and Firestore rules are implemented in the communication branch; UI, deployment, and live media remain incomplete.

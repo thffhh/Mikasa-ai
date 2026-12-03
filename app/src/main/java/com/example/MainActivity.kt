@@ -94,6 +94,7 @@ import com.example.ui.screens.AdminControlScreen
 import com.example.ui.screens.AppsDiscoveryScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChatScreen
+import com.example.ui.screens.CharacterStudioScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.LiveVoiceScreen
@@ -146,7 +147,8 @@ private val secondaryRouteTitles = mapOf(
     "memories" to "Personal Memories",
     "settings" to "Settings",
     "profile" to "Profile & Account",
-    "admin" to "Admin Control Center"
+    "admin" to "Admin Control Center",
+    "character" to "3D Character Studio"
 )
 
 class MainActivity : ComponentActivity() {
@@ -427,6 +429,12 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                 HomeScreen(
                                     viewModel = viewModel,
                                     onNavigate = { navigateToRoute(it) }
+                                )
+                            }
+                            composable("character") {
+                                CharacterStudioScreen(
+                                    viewModel = viewModel,
+                                    onOpenAdmin = { navigateToRoute("admin") }
                                 )
                             }
                             composable("chat") {

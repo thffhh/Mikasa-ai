@@ -52,6 +52,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import com.example.ui.theme.GlassBorder
@@ -410,6 +411,8 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var newCharName by remember { mutableStateOf("") }
     var newCharGender by remember { mutableStateOf("Female") }
     var newCharPrompt by remember { mutableStateOf("") }
+    var newCharVoicePitch by remember { mutableStateOf(1.1f) }
+    var newCharVoiceRate by remember { mutableStateOf(1.0f) }
 
     CosmicBackdrop(accentColor = MikasaCrimson) {
         LazyColumn(
@@ -510,10 +513,22 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Female", "Male").forEach { g ->
-                            FilterChip(selected = newCharGender == g, onClick = { newCharGender = g }, label = { Text(g) })
+                            FilterChip(selected = newCharGender == g, onClick = { newCharGender = g; newCharVoicePitch = if (g == "Female") 1.1f else 0.85f }, label = { Text(g) })
                         }
                     }
                     OutlinedTextField(value = newCharPrompt, onValueChange = { newCharPrompt = it }, label = { Text("Personality & System Prompt") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Voice pitch · ${"%.2f".format(newCharVoicePitch)}", color = TextPrimary)
+                    Slider(value = newCharVoicePitch, onValueChange = { newCharVoicePitch = it }, valueRange = 0.5f..1.5f)
+                    Text("Voice speed · ${"%.2f".format(newCharVoiceRate)}", color = TextPrimary)
+                    Slider(value = newCharVoiceRate, onValueChange = { newCharVoiceRate = it }, valueRange = 0.65f..1.35f)
+                    Text("Preview uses the Android TTS voice installed on this phone. Pitch changes do not guarantee a specific voice gender; an uploaded/custom voice provider will be a separate integration.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    OutlinedButton(
+                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", "bn-BD", newCharVoicePitch, newCharVoiceRate) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Preview Bangla Voice", color = ElectricCyan)
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
@@ -525,14 +540,16 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         tagline = "Custom Admin Companion",
                                         personality = newCharPrompt.take(200),
                                         systemPrompt = newCharPrompt,
-                                        voicePitch = if (newCharGender == "Female") 1.1 else 0.85,
-                                        voiceRate = 1.0,
+                                        voicePitch = newCharVoicePitch.toDouble(),
+                                        voiceRate = newCharVoiceRate.toDouble(),
                                         accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
                                         enabled = true
                                     )
                                 )
                                 newCharName = ""
                                 newCharPrompt = ""
+                                newCharVoicePitch = if (newCharGender == "Female") 1.1f else 0.85f
+                                newCharVoiceRate = 1.0f
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),

@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import android.os.Build
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONObject
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -46,6 +51,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,10 +70,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.AppOperatingMode
 import com.example.data.model.CharacterProfile
@@ -173,6 +184,118 @@ fun GlassCard(
     }
 }
 
+private fun escapeHtmlAttribute(value: String): String = value
+    .replace("&", "&amp;")
+    .replace("\"", "&quot;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+
+private fun buildModelViewerHtml(modelUrl: String, modelName: String, animationName: String): String {
+    val escapedUrl = escapeHtmlAttribute(modelUrl)
+    val escapedName = escapeHtmlAttribute(modelName)
+    val animationAttribute = animationName.takeIf { it.isNotBlank() }
+        ?.let { "animation-name=\"${escapeHtmlAttribute(it)}\"" }
+        .orEmpty()
+    return """
+        <!doctype html>
+        <html>
+        <head>
+          <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+          <style>
+            html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+            model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}
+          </style>
+          <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+        </head>
+        <body>
+          <model-viewer src="$escapedUrl" alt="$escapedName 3D companion"
+            $animationAttribute camera-controls auto-rotate rotation-per-second="18deg"
+            interaction-prompt="none" shadow-intensity="0.8" autoplay loading="eager"></model-viewer>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
+@Composable
+private fun CompanionModelViewer(
+    modelUrl: String,
+    modelName: String,
+    animationName: String,
+    modifier: Modifier = Modifier
+) {
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                onPause()
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
+
+    val safeModelUrl = modelUrl.trim().takeIf {
+        it.startsWith("https://", ignoreCase = true) &&
+            android.net.Uri.parse(it).host?.isNotBlank() == true &&
+            android.net.Uri.parse(it).userInfo == null
+    }
+
+    if (safeModelUrl != null) {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = false
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.setSupportMultipleWindows(false)
+                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        settings.safeBrowsingEnabled = true
+                    }
+                    webViewClient = WebViewClient()
+                    tag = "$safeModelUrl|$modelName"
+                    setTag(android.R.id.content, animationName)
+                    loadDataWithBaseURL(
+                        "https://modelviewer.dev/",
+                        buildModelViewerHtml(safeModelUrl, modelName, animationName),
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
+                    webViewRef = this
+                }
+            },
+            update = { view ->
+                val modelKey = "$safeModelUrl|$modelName"
+                if (view.tag != modelKey) {
+                    view.tag = modelKey
+                    view.setTag(android.R.id.content, animationName)
+                    view.loadDataWithBaseURL(
+                        "https://modelviewer.dev/",
+                        buildModelViewerHtml(safeModelUrl, modelName, animationName),
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
+                } else if (view.getTag(android.R.id.content) != animationName) {
+                    view.setTag(android.R.id.content, animationName)
+                    val quotedAnimation = JSONObject.quote(animationName)
+                    view.evaluateJavascript(
+                        "(function(){const m=document.querySelector('model-viewer');if(m){if($quotedAnimation){m.setAttribute('animation-name',$quotedAnimation);}else{m.removeAttribute('animation-name');}m.play();}})();",
+                        null
+                    )
+                }
+            }
+        )
+    }
+}
+
 @Composable
 fun CompanionAvatarStage(
     companion: CharacterProfile,
@@ -184,6 +307,13 @@ fun CompanionAvatarStage(
     modifier: Modifier = Modifier
 ) {
     val isEren = companion.id.equals("eren", ignoreCase = true)
+    val activeAnimationName = when {
+        isSpeaking -> companion.speakingAnimationName.ifBlank { companion.idleAnimationName }
+        isListening -> companion.listeningAnimationName.ifBlank { companion.idleAnimationName }
+        emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL ->
+            companion.thinkingAnimationName.ifBlank { companion.idleAnimationName }
+        else -> companion.idleAnimationName
+    }
     val baseAccent by animateColorAsState(
         targetValue = when {
             isSpeaking -> NeonEmerald
@@ -292,17 +422,36 @@ fun CompanionAvatarStage(
                 }
             }
 
-            Image(
-                painter = painterResource(
-                    id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                ),
-                contentDescription = "${companion.name} avatar portrait",
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .size(size)
                     .clip(CircleShape)
                     .border(2.5.dp, baseAccent, CircleShape)
-            )
+            ) {
+                Image(
+                    painter = painterResource(
+                        id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
+                    ),
+                    contentDescription = "${companion.name} avatar fallback",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (companion.avatarModelUrl.startsWith("https://", ignoreCase = true)) {
+                    CompanionModelViewer(
+                        modelUrl = companion.avatarModelUrl,
+                        modelName = companion.name,
+                        animationName = activeAnimationName,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (companion.avatarImageUrl.startsWith("https://", ignoreCase = true)) {
+                    AsyncImage(
+                        model = companion.avatarImageUrl,
+                        contentDescription = "${companion.name} avatar portrait",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
 
             Surface(
                 modifier = Modifier

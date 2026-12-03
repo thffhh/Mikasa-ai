@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,6 +30,7 @@ import com.example.data.model.UserTask
 import com.example.data.model.WindowType
 import com.example.data.model.WorkspaceApp
 import com.example.data.model.WorkspaceWindow
+import com.example.data.security.SecureSecretStore
 import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
 import com.example.device.ScreenContextStore
@@ -86,6 +88,7 @@ class MikasaViewModel(
 ) : ViewModel() {
 
     val voiceEngine = VoiceEngine(appContext)
+    private val secureSecretStore by lazy { SecureSecretStore(appContext).also { it.migrateLegacyApiKey() } }
 
     private fun <T> Flow<T>.toUiStateFlow(): StateFlow<UiState<T>> =
         this.map<T, UiState<T>> { UiState.Success(it) }
@@ -342,7 +345,7 @@ class MikasaViewModel(
                     repository.appendMessage(convId, companion.id, "model", reply, emotion.label)
                     _aiStreamState.value = AiStreamUiState(isStreaming = false, emotion = emotion)
                     if (speakAloud) {
-                        voiceEngine.speak(reply, langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat())
+                        voiceEngine.speak(reply, if (companion.voiceName.isNotBlank()) companion.voiceLanguageTag else langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat(), companion.voiceName)
                     }
                     return@launch
                 }
@@ -400,7 +403,8 @@ class MikasaViewModel(
                     historyPairs = currentHistory,
                     memories = mems,
                     deviceSummary = deviceDesc,
-                    modelName = config.defaultModel
+                    modelName = config.defaultModel,
+                    customApiKey = secureSecretStore.get("gemini_api_key").orEmpty()
                 ).collect { accumulated ->
                     finalReply = accumulated
                     _aiStreamState.value = AiStreamUiState(
@@ -415,7 +419,7 @@ class MikasaViewModel(
                 _aiStreamState.value = AiStreamUiState(isStreaming = false, streamingText = "", emotion = finalEmotion)
 
                 if (speakAloud && finalReply.isNotBlank()) {
-                    voiceEngine.speak(finalReply, langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat())
+                    voiceEngine.speak(finalReply, if (companion.voiceName.isNotBlank()) companion.voiceLanguageTag else langTag, companion.voicePitch.toFloat(), companion.voiceRate.toFloat(), companion.voiceName)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -904,6 +908,46 @@ class MikasaViewModel(
     }
 
     // --- ADMIN CONTROL CENTER ---
+    fun adminUploadCharacterAsset(
+        characterId: String,
+        assetType: String,
+        uri: Uri,
+        onUploaded: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val descriptor = appContext.contentResolver.openFileDescriptor(uri, "r")
+                val fileSize = descriptor?.use { it.statSize } ?: -1L
+                val sizeLimit = when (assetType) {
+                    "avatar" -> 5L * 1024L * 1024L
+                    "model" -> 20L * 1024L * 1024L
+                    "voice" -> 15L * 1024L * 1024L
+                    else -> 0L
+                }
+                if (fileSize > sizeLimit && fileSize >= 0L) {
+                    _statusBanner.value = "File is too large. Limit: ${sizeLimit / (1024L * 1024L)} MB."
+                    return@launch
+                }
+                val detectedType = appContext.contentResolver.getType(uri)
+                val contentType = detectedType ?: when (assetType) {
+                    "avatar" -> "image/jpeg"
+                    "model" -> "model/gltf-binary"
+                    "voice" -> "audio/mpeg"
+                    else -> "application/octet-stream"
+                }
+                val result = repository.uploadCharacterAsset(characterId, assetType, uri, contentType)
+                result.onSuccess { url ->
+                    _statusBanner.value = "Companion ${assetType} asset uploaded. Save the character profile to publish its URL."
+                    onUploaded(url)
+                }.onFailure { error ->
+                    _statusBanner.value = error.localizedMessage ?: "Companion asset upload failed."
+                }
+            } catch (e: Exception) {
+                _statusBanner.value = e.localizedMessage ?: "Unable to read the selected asset."
+            }
+        }
+    }
+
     fun adminSaveCharacter(character: CharacterProfile) {
         viewModelScope.launch {
             val res = repository.saveCharacterProfile(character)

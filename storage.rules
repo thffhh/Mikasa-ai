@@ -1,0 +1,40 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Cloud Storage rules can read only the default Firestore database.
+    // This app's RBAC collection lives in a named database, so uploads are
+    // restricted to the verified project-owner account until admin custom
+    // claims are provisioned by a trusted backend.
+    function isAdminUploader() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'devineitachi6@gmail.com';
+    }
+
+    match /characters/{characterId}/{assetType} {
+      allow read: if isSignedIn();
+
+      allow create, update: if isAdminUploader() && (
+        (assetType == 'avatar' &&
+          request.resource.size <= 5 * 1024 * 1024 &&
+          request.resource.contentType.matches('image/.*')) ||
+        (assetType == 'model' &&
+          request.resource.size <= 20 * 1024 * 1024 &&
+          request.resource.contentType in ['model/gltf-binary', 'application/octet-stream']) ||
+        (assetType == 'voice' &&
+          request.resource.size <= 15 * 1024 * 1024 &&
+          request.resource.contentType.matches('audio/.*'))
+      );
+
+      allow delete: if isAdminUploader();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

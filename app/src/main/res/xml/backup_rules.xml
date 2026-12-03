@@ -3,4 +3,5 @@
     <!-- The Admin screen stores a user-supplied Gemini key in mikasa_prefs.xml.
          Never copy that secret into Android Auto Backup. -->
     <exclude domain="sharedpref" path="mikasa_prefs.xml" />
+    <exclude domain="sharedpref" path="mikasa_secure_secrets.xml" />
 </full-backup-content>

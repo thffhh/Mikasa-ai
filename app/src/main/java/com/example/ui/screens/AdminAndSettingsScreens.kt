@@ -51,7 +51,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import com.example.ui.theme.GlassBorder
@@ -75,6 +77,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.UiState
 import com.example.data.model.AdminConfig
 import com.example.data.model.CharacterProfile
+import com.example.data.security.SecureSecretStore
 import com.example.data.repository.signOutUser
 import com.example.media.MediaPlaybackBus
 import com.example.ui.components.CosmicBackdrop
@@ -377,6 +380,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     val configState by viewModel.adminConfig.collectAsStateWithLifecycle()
     val charsState by viewModel.characters.collectAsStateWithLifecycle()
     val auditState by viewModel.auditLogs.collectAsStateWithLifecycle()
+    val installedTtsVoices by viewModel.voiceEngine.availableVoices.collectAsStateWithLifecycle()
 
     if (!isAdmin) {
         CosmicBackdrop(accentColor = MikasaCrimson) {
@@ -400,16 +404,58 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     val chars = (charsState as? UiState.Success)?.data.orEmpty()
     val audits = (auditState as? UiState.Success)?.data.orEmpty()
     val context = LocalContext.current
+    val secretStore = remember(context) { SecureSecretStore(context).also { it.migrateLegacyApiKey() } }
 
     var defaultModel by remember(currentConfig.defaultModel) { mutableStateOf(currentConfig.defaultModel) }
     var ytEnabled by remember(currentConfig.youtubeEnabled) { mutableStateOf(currentConfig.youtubeEnabled) }
     var voiceEnabled by remember(currentConfig.voiceEnabled) { mutableStateOf(currentConfig.voiceEnabled) }
     var virtualWebEnabled by remember(currentConfig.virtualWebEnabled) { mutableStateOf(currentConfig.virtualWebEnabled) }
-    var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(context.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE).getString("custom_gemini_api_key", null) ?: currentConfig.customGeminiApiKey) }
+    var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(secretStore.get("gemini_api_key") ?: currentConfig.customGeminiApiKey) }
 
+    var editingCharacterId by remember { mutableStateOf("") }
     var newCharName by remember { mutableStateOf("") }
     var newCharGender by remember { mutableStateOf("Female") }
+    var newCharTagline by remember { mutableStateOf("Custom Admin Companion") }
+    var newCharPersonality by remember { mutableStateOf("") }
     var newCharPrompt by remember { mutableStateOf("") }
+    var newCharEnabled by remember { mutableStateOf(true) }
+    var newCharVoicePitch by remember { mutableStateOf(1.1f) }
+    var newCharVoiceRate by remember { mutableStateOf(1.0f) }
+    var newCharVoiceName by remember { mutableStateOf("") }
+    var newCharVoiceLanguage by remember { mutableStateOf("bn-BD") }
+    var newCharAvatarImageUrl by remember { mutableStateOf("") }
+    var newCharAvatarModelUrl by remember { mutableStateOf("") }
+    var newCharVoiceAssetUrl by remember { mutableStateOf("") }
+    var newCharIdleAnimation by remember { mutableStateOf("") }
+    var newCharSpeakingAnimation by remember { mutableStateOf("") }
+    var newCharListeningAnimation by remember { mutableStateOf("") }
+    var newCharThinkingAnimation by remember { mutableStateOf("") }
+
+    fun uploadTargetId(): String = editingCharacterId.ifBlank {
+        newCharName.lowercase().replace(Regex("[^a-z0-9_]"), "_").take(64)
+    }
+
+    val avatarAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uploadTargetId().isNotBlank()) {
+            viewModel.adminUploadCharacterAsset(uploadTargetId(), "avatar", uri) { newCharAvatarImageUrl = it }
+        } else if (uri != null) {
+            viewModel.reportBanner("Enter the companion name before uploading an asset.")
+        }
+    }
+    val modelAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uploadTargetId().isNotBlank()) {
+            viewModel.adminUploadCharacterAsset(uploadTargetId(), "model", uri) { newCharAvatarModelUrl = it }
+        } else if (uri != null) {
+            viewModel.reportBanner("Enter the companion name before uploading an asset.")
+        }
+    }
+    val voiceAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uploadTargetId().isNotBlank()) {
+            viewModel.adminUploadCharacterAsset(uploadTargetId(), "voice", uri) { newCharVoiceAssetUrl = it }
+        } else if (uri != null) {
+            viewModel.reportBanner("Enter the companion name before uploading an asset.")
+        }
+    }
 
     CosmicBackdrop(accentColor = MikasaCrimson) {
         LazyColumn(
@@ -437,6 +483,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         label = { Text("Custom Gemini API Key") },
                         placeholder = { Text("AIzaSy...") },
                         singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = ElectricCyan,
@@ -470,8 +517,8 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                     customGeminiApiKey = customApiKey
                                 )
                             )
-                            val prefs = context.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE)
-                            prefs.edit().putString("custom_gemini_api_key", customApiKey).apply()
+                            runCatching { secretStore.put("gemini_api_key", customApiKey) }
+                                .onFailure { viewModel.reportBanner("Could not securely save the API key: ${it.localizedMessage ?: "Keystore error"}") }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = ObsidianVoid)
@@ -510,35 +557,119 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Female", "Male").forEach { g ->
-                            FilterChip(selected = newCharGender == g, onClick = { newCharGender = g }, label = { Text(g) })
+                            FilterChip(selected = newCharGender == g, onClick = { newCharGender = g; newCharVoicePitch = if (g == "Female") 1.1f else 0.85f }, label = { Text(g) })
                         }
                     }
-                    OutlinedTextField(value = newCharPrompt, onValueChange = { newCharPrompt = it }, label = { Text("Personality & System Prompt") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharTagline, onValueChange = { newCharTagline = it.take(160) }, label = { Text("Companion tagline") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharPersonality, onValueChange = { newCharPersonality = it.take(600) }, label = { Text("Personality summary") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharPrompt, onValueChange = { newCharPrompt = it }, label = { Text("System Prompt") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Companion enabled", color = TextPrimary)
+                        Switch(checked = newCharEnabled, onCheckedChange = { newCharEnabled = it })
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Voice pitch · ${"%.2f".format(newCharVoicePitch)}", color = TextPrimary)
+                    Slider(value = newCharVoicePitch, onValueChange = { newCharVoicePitch = it }, valueRange = 0.5f..1.5f)
+                    Text("Voice speed · ${"%.2f".format(newCharVoiceRate)}", color = TextPrimary)
+                    Slider(value = newCharVoiceRate, onValueChange = { newCharVoiceRate = it }, valueRange = 0.65f..1.35f)
+                    Text("Installed Android TTS voices · ${installedTtsVoices.size}", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
+                    if (installedTtsVoices.isEmpty()) {
+                        Text("TTS voice list is loading or unavailable. The device default voice will be used.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    } else {
+                        installedTtsVoices.take(12).forEach { voice ->
+                            FilterChip(
+                                selected = newCharVoiceName == voice.name,
+                                onClick = { newCharVoiceName = if (newCharVoiceName == voice.name) "" else voice.name; newCharVoiceLanguage = voice.languageTag },
+                                label = { Text("${voice.languageTag} · ${voice.name.take(24)}${if (voice.networkRequired) " · online" else ""}") }
+                            )
+                        }
+                    }
+                    OutlinedTextField(value = newCharVoiceLanguage, onValueChange = { newCharVoiceLanguage = it.take(20) }, label = { Text("Voice language tag") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharVoiceAssetUrl, onValueChange = { newCharVoiceAssetUrl = it.take(500) }, label = { Text("Voice sample URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("GLB animation names (must match animations embedded in the model)", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
+                    OutlinedTextField(value = newCharIdleAnimation, onValueChange = { newCharIdleAnimation = it.take(120) }, label = { Text("Idle animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharSpeakingAnimation, onValueChange = { newCharSpeakingAnimation = it.take(120) }, label = { Text("Speaking animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharListeningAnimation, onValueChange = { newCharListeningAnimation = it.take(120) }, label = { Text("Listening animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharThinkingAnimation, onValueChange = { newCharThinkingAnimation = it.take(120) }, label = { Text("Thinking animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (viewModel.userEmail.equals("devineitachi6@gmail.com", ignoreCase = true)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { avatarAssetPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                                Text("Upload Image", color = ElectricCyan)
+                            }
+                            OutlinedButton(onClick = { modelAssetPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
+                                Text("Upload GLB", color = ElectricCyan)
+                            }
+                        }
+                        OutlinedButton(onClick = { voiceAssetPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Upload Voice Sample", color = ElectricCyan)
+                        }
+                    } else {
+                        Text("Direct Storage uploads are temporarily restricted to the verified owner account. Admins can still enter HTTPS asset URLs above.", style = MaterialTheme.typography.bodySmall, color = AmberSignal)
+                    }
+                    Text(
+                        if (newCharVoiceAssetUrl.isBlank()) "Voice sample not uploaded. Uploaded audio is stored as an asset reference; it is not a custom TTS voice until a compatible voice provider is integrated."
+                        else "Voice sample uploaded. Save the profile to publish the asset reference.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Text("Voice is selected from voices installed on this device. A valid HTTPS GLB URL opens the interactive 3D viewer; large models may be slow on low-RAM phones. Avatar image remains the fallback.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    OutlinedButton(
+                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Preview Bangla Voice", color = ElectricCyan)
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
                             if (newCharName.isNotBlank() && newCharPrompt.isNotBlank()) {
                                 viewModel.adminSaveCharacter(
                                     CharacterProfile(
+                                        id = editingCharacterId,
                                         name = newCharName,
                                         gender = newCharGender,
-                                        tagline = "Custom Admin Companion",
-                                        personality = newCharPrompt.take(200),
+                                        tagline = newCharTagline.ifBlank { "AI Companion" },
+                                        personality = newCharPersonality.ifBlank { newCharPrompt.take(200) },
                                         systemPrompt = newCharPrompt,
-                                        voicePitch = if (newCharGender == "Female") 1.1 else 0.85,
-                                        voiceRate = 1.0,
+                                        voicePitch = newCharVoicePitch.toDouble(),
+                                        voiceRate = newCharVoiceRate.toDouble(),
+                                        voiceName = newCharVoiceName,
+                                        voiceLanguageTag = newCharVoiceLanguage,
+                                        avatarImageUrl = newCharAvatarImageUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
+                                        avatarModelUrl = newCharAvatarModelUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
+                                        voiceAssetUrl = newCharVoiceAssetUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
+                                        idleAnimationName = newCharIdleAnimation,
+                                        speakingAnimationName = newCharSpeakingAnimation,
+                                        listeningAnimationName = newCharListeningAnimation,
+                                        thinkingAnimationName = newCharThinkingAnimation,
                                         accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
-                                        enabled = true
+                                        enabled = newCharEnabled
                                     )
                                 )
+                                editingCharacterId = ""
                                 newCharName = ""
+                                newCharTagline = "Custom Admin Companion"
+                                newCharPersonality = ""
                                 newCharPrompt = ""
+                                newCharEnabled = true
+                                newCharVoicePitch = if (newCharGender == "Female") 1.1f else 0.85f
+                                newCharVoiceRate = 1.0f
+                                newCharVoiceName = ""
+                                newCharAvatarImageUrl = ""
+                                newCharAvatarModelUrl = ""
+                                newCharVoiceAssetUrl = ""
+                                newCharIdleAnimation = ""
+                                newCharSpeakingAnimation = ""
+                                newCharListeningAnimation = ""
+                                newCharThinkingAnimation = ""
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = MikasaCrimson, contentColor = TextPrimary)
                     ) {
-                        Text("Publish Character Remotely", fontWeight = FontWeight.Bold)
+                        Text(if (editingCharacterId.isBlank()) "Publish Character Remotely" else "Update Existing Companion", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -547,9 +678,32 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                 SectionHeader("Active Companions (${chars.size})")
             }
             items(chars, key = { it.id.ifBlank { it.name } }) { c ->
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        editingCharacterId = c.id
+                        newCharName = c.name
+                        newCharGender = c.gender
+                        newCharTagline = c.tagline
+                        newCharPersonality = c.personality
+                        newCharPrompt = c.systemPrompt
+                        newCharEnabled = c.enabled
+                        newCharVoicePitch = c.voicePitch.toFloat()
+                        newCharVoiceRate = c.voiceRate.toFloat()
+                        newCharVoiceName = c.voiceName
+                        newCharVoiceLanguage = c.voiceLanguageTag.ifBlank { "bn-BD" }
+                        newCharAvatarImageUrl = c.avatarImageUrl
+                        newCharAvatarModelUrl = c.avatarModelUrl
+                        newCharVoiceAssetUrl = c.voiceAssetUrl
+                        newCharIdleAnimation = c.idleAnimationName
+                        newCharSpeakingAnimation = c.speakingAnimationName
+                        newCharListeningAnimation = c.listeningAnimationName
+                        newCharThinkingAnimation = c.thinkingAnimationName
+                    }
+                ) {
                     Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Text(c.tagline, style = MaterialTheme.typography.bodySmall, color = ElectricCyan)
+                    Text("Tap to edit voice, prompt and avatar assets", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 }
             }
 

@@ -20,10 +20,10 @@
 3. Safe multi-step Agent Tasks: plan, preview, approve, execute, progress, cancel, recover, and audit.
 4. Phone Center: permission inventory, battery/storage/network status, app shortcuts, and guided troubleshooting.
 5. Privacy Center: permission explanations, pause switches, private/guest mode, data export and deletion.
-6. Bangla/Banglish/English conversation, text-to-speech, voice input, and explicit microphone controls.
+6. Bangla/Banglish/English conversation, text-to-speech, voice input, explicit microphone controls, and an optional battery-aware wake word (e.g. Hey Mikasa / Hey Eren) with a visible listening state and one-tap disable.
 
 ### P1 — Everyday intelligence
-7. Consent-gated AI-to-AI messaging and audio-call invitations between signed-in users' Mikasa/Eren companions; both users opt in, recipients accept/decline, and blocking/rate limits are required before public rollout. Live audio requires a separate WebRTC implementation.
+7. Minimal AI-to-AI direct messaging and calling only: the owner asks their AI to message/call a known user; the recipient's AI announces the request and asks accept/reject; accepted messages can be replied to through owner-approved drafts. No social feed, public directory, groups, or public profiles. Live calls require WebRTC plus speaker, mute, hold/resume and end-call voice controls. Both accounts opt in.
 8. Smart reminders with date/time and optional opt-in geofences.
 9. Notification intelligence: user-selected apps, summaries, priority filters, quiet hours.
 10. Daily briefing: tasks, reminders, opted-in calendar/weather, battery and device status.

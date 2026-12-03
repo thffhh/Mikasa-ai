@@ -276,13 +276,36 @@ def build_character(name, palette):
 
     # Distinct original silhouettes and costume signatures for the two companions.
     if name == "Mikasa":
+        # Fan-inspired signature: dark bob silhouette, separated side locks and red scarf.
         capsule(name + "_Ponytail", (0, 0.13, 2.00), (0.015, 0.30, 1.76), 0.075, hair, arm, "head", 20)
+        capsule(name + "_ScarfTail", (-0.10, 0.10, 1.62), (-0.24, 0.22, 1.38), 0.040, accent, arm, "chest", 18)
         loft(name + "_ScarfCollar", [
-            (1.57, 0.105, 0.095), (1.61, 0.13, 0.11), (1.66, 0.11, 0.095)
+            (1.55, 0.11, 0.10), (1.60, 0.145, 0.12), (1.67, 0.12, 0.105)
         ], accent, arm, "chest", 32)
+        for idx, side in enumerate((-1, 1)):
+            capsule(name + "_BobLayer_" + str(idx), (side * 0.16, 0.035, 1.91),
+                    (side * 0.15, 0.02, 1.73), 0.040, hair, arm, "head", 18)
     else:
-        capsule(name + "_BackHair", (0, 0.12, 2.00), (0, 0.16, 1.72), 0.095, hair, arm, "head", 20)
+        # Fan-inspired long-haired Eren silhouette with a tied-back rear section.
+        capsule(name + "_BackHair", (0, 0.12, 2.00), (0, 0.18, 1.67), 0.095, hair, arm, "head", 20)
+        capsule(name + "_LongHairTail", (0, 0.17, 1.78), (0, 0.31, 1.48), 0.070, hair, arm, "head", 20)
         capsule(name + "_LongFringe", (0.02, -0.12, 1.98), (0.01, -0.17, 1.80), 0.045, hair, arm, "head", 20)
+        for idx, side in enumerate((-1, 1)):
+            capsule(name + "_TempleLock_" + str(idx), (side * 0.16, 0.015, 1.94),
+                    (side * 0.13, -0.015, 1.72), 0.030, hair, arm, "head", 16)
+
+    # Scout-inspired leather harness and brass fasteners add a recognizable uniform silhouette.
+    harness = material(name + "_HarnessLeather", (0.075, 0.052, 0.038), metallic=0.04, roughness=0.48)
+    buckle = material(name + "_HarnessMetal", (0.62, 0.48, 0.25), metallic=0.72, roughness=0.30)
+    for side, label in ((1, "L"), (-1, "R")):
+        curve_line(name + "_HarnessShoulder_" + label,
+                   [(side * 0.20, -0.115, 1.55), (side * 0.13, -0.145, 1.40),
+                    (side * 0.08, -0.145, 1.12), (side * 0.16, -0.12, 0.98)],
+                   0.018, harness, arm, "chest")
+        sphere(name + "_HarnessBuckle_" + label, (side * 0.12, -0.155, 1.25),
+               (0.025, 0.012, 0.032), buckle, arm, "chest", 16, 10)
+        sphere(name + "_JacketButton_" + label, (side * 0.045, -0.145, 1.38),
+               (0.010, 0.008, 0.010), buckle, arm, "chest", 12, 8)
 
     # Arms, hands, legs, boots and tailored shoulder pieces.
     for side, label in ((1, "L"), (-1, "R")):

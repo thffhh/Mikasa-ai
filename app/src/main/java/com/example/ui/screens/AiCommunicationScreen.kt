@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.repository.AiCommunicationRepository
@@ -33,7 +34,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AiCommunicationScreen() {
-    val repository = remember { AiCommunicationRepository() }
+    val context = LocalContext.current
+    val repository = remember(context) { AiCommunicationRepository(context) }
     val aiEngine = remember { MikasaAiEngine() }
     val incomingMessages by remember(repository) { repository.observeIncomingMessages() }
         .collectAsStateWithLifecycle(initialValue = emptyList())

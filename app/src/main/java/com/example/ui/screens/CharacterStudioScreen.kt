@@ -66,6 +66,12 @@ private fun bundledGlbUrl(context: Context, characterId: String): String? = runC
     "https://appassets.androidplatform.net/assets/characters/$characterId.glb"
 }.getOrNull()
 
+private fun bundledWardrobeUrl(context: Context, assetName: String): String? = runCatching {
+    require(assetName.matches(Regex("[a-z0-9_]+\\.glb")))
+    context.assets.open("wardrobe/$assetName").use { }
+    "https://appassets.androidplatform.net/assets/wardrobe/$assetName"
+}.getOrNull()
+
 private fun characterViewerHtml(modelUrl: String): String {
     val modelUrlJson = JSONObject.quote(modelUrl)
     val html = """
@@ -133,6 +139,7 @@ private fun characterViewerHtml(modelUrl: String): String {
             controls.minPolarAngle = Math.PI * 0.18;
 
             let companion = null, mixer = null, clips = [], activeAction = null;
+            let outfitRoot = null;
             let eyeLeft = null, eyeRight = null, headBone = null;
             let gazeX = 0, gazeY = 0;
             const clock = new THREE.Clock();
@@ -207,6 +214,62 @@ private fun characterViewerHtml(modelUrl: String): String {
                   }
                 });
               });
+              return true;
+            };
+
+            window.clearOutfit = () => {
+              if (!outfitRoot) return true;
+              outfitRoot.traverse(node => {
+                if (node.isMesh) {
+                  node.geometry?.dispose();
+                  const materials = Array.isArray(node.material) ? node.material : [node.material];
+                  materials.forEach(material => material?.dispose());
+                }
+              });
+              companion?.remove(outfitRoot);
+              outfitRoot = null;
+              return true;
+            };
+
+            window.attachOutfit = url => {
+              if (!companion || !url || !String(url).startsWith('https://appassets.androidplatform.net/assets/wardrobe/')) return false;
+              window.clearOutfit();
+              loader.load(String(url), gltf => {
+                if (!companion) return;
+                const boneMap = new Map();
+                companion.traverse(node => { if (node.isBone) boneMap.set(node.name, node); });
+                const outfitMeshes = [];
+                gltf.scene.traverse(node => { if (node.isSkinnedMesh) outfitMeshes.push(node); });
+                if (!outfitMeshes.length) {
+                  console.warn('Wardrobe asset has no skinned meshes');
+                  return;
+                }
+                gltf.scene.updateMatrixWorld(true);
+                companion.updateMatrixWorld(true);
+                const inverseCompanion = companion.matrixWorld.clone().invert();
+                const root = new THREE.Group();
+                root.name = 'ActiveWardrobe';
+                for (const mesh of outfitMeshes) {
+                  const sourceBones = mesh.skeleton.bones;
+                  const mappedBones = sourceBones.map(bone => boneMap.get(bone.name));
+                  if (mappedBones.some(bone => !bone)) {
+                    console.warn('Wardrobe rig does not match active character skeleton');
+                    root.traverse(node => { if (node.isMesh) node.geometry?.dispose(); });
+                    return;
+                  }
+                  const world = mesh.matrixWorld.clone();
+                  mesh.removeFromParent();
+                  const local = inverseCompanion.clone().multiply(world);
+                  local.decompose(mesh.position, mesh.quaternion, mesh.scale);
+                  mesh.updateMatrix();
+                  const sharedSkeleton = new THREE.Skeleton(mappedBones, mesh.skeleton.boneInverses);
+                  mesh.bind(sharedSkeleton, mesh.bindMatrix);
+                  mesh.frustumCulled = false;
+                  root.add(mesh);
+                }
+                companion.add(root);
+                outfitRoot = root;
+              }, undefined, error => console.error('Wardrobe load failed', error));
               return true;
             };
 
@@ -368,6 +431,7 @@ fun CharacterStudioScreen(
     var selectedClip by remember(selected.id, selected.version) { mutableStateOf(clips.firstOrNull()?.clip.orEmpty()) }
     var expression by remember(selected.id) { mutableStateOf("Neutral") }
     var attention by remember(selected.id) { mutableStateOf(0f) }
+    var selectedOutfit by remember(selected.id) { mutableStateOf("none") }
 
     fun runJs(source: String) {
         modelWebView?.post { modelWebView?.evaluateJavascript(source, null) }
@@ -434,6 +498,32 @@ fun CharacterStudioScreen(
             listOf("Wave", "Nod", "Walk", "Sleep").forEach { name ->
                 if (clips.none { it.clip.equals(name, ignoreCase = true) }) {
                     FilterChip(selected = selectedClip.equals(name, ignoreCase = true), onClick = { playClip(name) }, label = { Text(name) })
+                }
+            }
+        }
+
+        Text("Virtual wardrobe", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = selectedOutfit == "none",
+                onClick = {
+                    selectedOutfit = "none"
+                    runJs("window.clearOutfit && window.clearOutfit();")
+                },
+                label = { Text("Original outfit") }
+            )
+            listOf("scout_uniform.glb" to "Scout Uniform", "night_casual.glb" to "Night Casual").forEach { (asset, label) ->
+                val available = bundledWardrobeUrl(context, asset) != null
+                if (available) {
+                    FilterChip(
+                        selected = selectedOutfit == asset,
+                        onClick = {
+                            selectedOutfit = asset
+                            val url = bundledWardrobeUrl(context, asset) ?: return@FilterChip
+                            runJs("window.attachOutfit && window.attachOutfit(" + JSONObject.quote(url) + ");")
+                        },
+                        label = { Text(label) }
+                    )
                 }
             }
         }

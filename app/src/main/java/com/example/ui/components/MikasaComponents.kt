@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.AppOperatingMode
 import com.example.data.model.CharacterProfile
@@ -292,17 +293,29 @@ fun CompanionAvatarStage(
                 }
             }
 
-            Image(
-                painter = painterResource(
-                    id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                ),
-                contentDescription = "${companion.name} avatar portrait",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(size)
-                    .clip(CircleShape)
-                    .border(2.5.dp, baseAccent, CircleShape)
-            )
+            if (companion.avatarImageUrl.startsWith("https://", ignoreCase = true)) {
+                AsyncImage(
+                    model = companion.avatarImageUrl,
+                    contentDescription = "${companion.name} avatar portrait",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(size)
+                        .clip(CircleShape)
+                        .border(2.5.dp, baseAccent, CircleShape)
+                )
+            } else {
+                Image(
+                    painter = painterResource(
+                        id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
+                    ),
+                    contentDescription = "${companion.name} avatar portrait",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(size)
+                        .clip(CircleShape)
+                        .border(2.5.dp, baseAccent, CircleShape)
+                )
+            }
 
             Surface(
                 modifier = Modifier

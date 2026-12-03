@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import android.os.Build
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -46,6 +50,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +70,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -171,6 +182,85 @@ fun GlassCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp), content = content)
+    }
+}
+
+private fun escapeHtmlAttribute(value: String): String = value
+    .replace("&", "&amp;")
+    .replace("\"", "&quot;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+
+@Composable
+private fun CompanionModelViewer(
+    modelUrl: String,
+    modelName: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                onPause()
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
+
+    val safeModelUrl = modelUrl.trim().takeIf {
+        it.startsWith("https://", ignoreCase = true) &&
+            android.net.Uri.parse(it).host?.isNotBlank() == true &&
+            android.net.Uri.parse(it).userInfo == null
+    }
+
+    if (safeModelUrl != null) {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = false
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.setSupportMultipleWindows(false)
+                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        settings.safeBrowsingEnabled = true
+                    }
+                    webViewClient = WebViewClient()
+                    val escapedUrl = escapeHtmlAttribute(safeModelUrl)
+                    val escapedName = escapeHtmlAttribute(modelName)
+                    val html = """
+                        <!doctype html>
+                        <html>
+                        <head>
+                          <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+                          <style>
+                            html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+                            model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}
+                          </style>
+                          <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+                        </head>
+                        <body>
+                          <model-viewer src="$escapedUrl" alt="$escapedName 3D companion"
+                            camera-controls auto-rotate rotation-per-second="18deg"
+                            interaction-prompt="none" shadow-intensity="0.8"
+                            loading="eager"></model-viewer>
+                        </body>
+                        </html>
+                    """.trimIndent()
+                    loadDataWithBaseURL("https://modelviewer.dev/", html, "text/html", "UTF-8", null)
+                    webViewRef = this
+                }
+            },
+            update = { }
+        )
     }
 }
 
@@ -293,28 +383,34 @@ fun CompanionAvatarStage(
                 }
             }
 
-            if (companion.avatarImageUrl.startsWith("https://", ignoreCase = true)) {
-                AsyncImage(
-                    model = companion.avatarImageUrl,
-                    contentDescription = "${companion.name} avatar portrait",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(size)
-                        .clip(CircleShape)
-                        .border(2.5.dp, baseAccent, CircleShape)
-                )
-            } else {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(CircleShape)
+                    .border(2.5.dp, baseAccent, CircleShape)
+            ) {
                 Image(
                     painter = painterResource(
                         id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
                     ),
-                    contentDescription = "${companion.name} avatar portrait",
+                    contentDescription = "${companion.name} avatar fallback",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(size)
-                        .clip(CircleShape)
-                        .border(2.5.dp, baseAccent, CircleShape)
+                    modifier = Modifier.fillMaxSize()
                 )
+                if (companion.avatarModelUrl.startsWith("https://", ignoreCase = true)) {
+                    CompanionModelViewer(
+                        modelUrl = companion.avatarModelUrl,
+                        modelName = companion.name,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (companion.avatarImageUrl.startsWith("https://", ignoreCase = true)) {
+                    AsyncImage(
+                        model = companion.avatarImageUrl,
+                        contentDescription = "${companion.name} avatar portrait",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
             Surface(

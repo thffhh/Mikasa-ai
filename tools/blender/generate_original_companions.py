@@ -262,6 +262,16 @@ def build_character(name, palette):
         capsule(name + "_SideLock_" + str(side), (side * 0.18, 0.01, 1.98),
                 (side * 0.17, -0.005, 1.69), 0.034, hair, arm, "head", 16)
 
+    # Distinct original silhouettes and costume signatures for the two companions.
+    if name == "Mikasa":
+        capsule(name + "_Ponytail", (0, 0.13, 2.00), (0.015, 0.30, 1.76), 0.075, hair, arm, "head", 20)
+        loft(name + "_ScarfCollar", [
+            (1.57, 0.105, 0.095), (1.61, 0.13, 0.11), (1.66, 0.11, 0.095)
+        ], accent, arm, "chest", 32)
+    else:
+        capsule(name + "_BackHair", (0, 0.12, 2.00), (0, 0.16, 1.72), 0.095, hair, arm, "head", 20)
+        capsule(name + "_LongFringe", (0.02, -0.12, 1.98), (0.01, -0.17, 1.80), 0.045, hair, arm, "head", 20)
+
     # Arms, hands, legs, boots and tailored shoulder pieces.
     for side, label in ((1, "L"), (-1, "R")):
         capsule(name + "_UpperArm_" + label, (side * 0.22, 0, 1.50), (side * 0.39, 0, 1.27), 0.075, cloth, arm, "upper_arm." + label)

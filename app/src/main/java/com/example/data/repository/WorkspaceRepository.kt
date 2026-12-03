@@ -867,27 +867,10 @@ class WorkspaceRepository(
         return try {
             requireUserId()
             require(characterId.matches(Regex("^[a-zA-Z0-9_-]{1,64}$"))) { "Invalid companion ID." }
-            val normalizedType = when (assetType) {
-                "avatar" -> {
-                    require(contentType.startsWith("image/")) { "Choose an image file for the avatar." }
-                    assetType
-                }
-                "model" -> {
-                    require(contentType == "model/gltf-binary" || contentType == "application/octet-stream") {
-                        "Choose a GLB 3D model file."
-                    }
-                    assetType
-                }
-                "voice" -> {
-                    require(contentType.startsWith("audio/")) { "Choose an audio file for the voice sample." }
-                    assetType
-                }
-                else -> throw IllegalArgumentException("Unsupported companion asset type.")
-            }
-            val safeContentType = when {
-                normalizedType == "model" -> "model/gltf-binary"
-                else -> contentType.take(120)
-            }
+            require(assetType == "voice") { "Only voice sample uploads are supported for companion profiles." }
+            require(contentType.startsWith("audio/")) { "Choose an audio file for the voice sample." }
+            val normalizedType = "voice"
+            val safeContentType = contentType.take(120)
             val metadata = StorageMetadata.Builder()
                 .setContentType(safeContentType)
                 .build()
@@ -921,13 +904,7 @@ class WorkspaceRepository(
                         "voiceRate" to character.voiceRate.coerceIn(0.5, 2.0),
                         "voiceName" to character.voiceName.take(200),
                         "voiceLanguageTag" to character.voiceLanguageTag.take(20),
-                        "avatarImageUrl" to character.avatarImageUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
-                        "avatarModelUrl" to character.avatarModelUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
                         "voiceAssetUrl" to character.voiceAssetUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
-                        "idleAnimationName" to character.idleAnimationName.take(120),
-                        "speakingAnimationName" to character.speakingAnimationName.take(120),
-                        "listeningAnimationName" to character.listeningAnimationName.take(120),
-                        "thinkingAnimationName" to character.thinkingAnimationName.take(120),
                         "accentColorHex" to character.accentColorHex.take(16),
                         "enabled" to character.enabled,
                         "version" to (character.version + 1L),
@@ -946,13 +923,7 @@ class WorkspaceRepository(
                         "voiceRate" to character.voiceRate.coerceIn(0.5, 2.0),
                         "voiceName" to character.voiceName.take(200),
                         "voiceLanguageTag" to character.voiceLanguageTag.take(20),
-                        "avatarImageUrl" to character.avatarImageUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
-                        "avatarModelUrl" to character.avatarModelUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
                         "voiceAssetUrl" to character.voiceAssetUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
-                        "idleAnimationName" to character.idleAnimationName.take(120),
-                        "speakingAnimationName" to character.speakingAnimationName.take(120),
-                        "listeningAnimationName" to character.listeningAnimationName.take(120),
-                        "thinkingAnimationName" to character.thinkingAnimationName.take(120),
                         "accentColorHex" to character.accentColorHex.take(16),
                         "enabled" to character.enabled,
                         "version" to 1L,

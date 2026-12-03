@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.UiState
-import com.example.ui.components.CompanionAvatarStage
+import com.example.ui.components.CompanionEnergyStage
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GlassCard
@@ -254,7 +254,7 @@ fun HomeScreen(
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
-                            CompanionAvatarStage(
+                            CompanionEnergyStage(
                                 companion = companion,
                                 emotion = aiStream.emotion,
                                 isSpeaking = voiceStatus.speaking,

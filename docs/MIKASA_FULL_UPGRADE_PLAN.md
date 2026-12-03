@@ -16,7 +16,7 @@ This plan tracks the integrated product upgrade. It is intentionally test-gated:
 
 | Phase | Scope | Acceptance criteria | Status |
 |---|---|---|---|
-| 1. Foundation & security | Build stability, Android compatibility, auth/data boundaries, secret handling | CI build passes; permissions are opt-in; secrets are not stored in public/shared config | Existing foundation; continue auditing |
+| 1. Foundation & security | Build stability, Android compatibility, auth/data boundaries, secret handling | CI build passes; permissions are opt-in; provider API keys are encrypted with Android Keystore AES-GCM, excluded from backups and sent in an API header rather than URL query | Secure local key storage and legacy plaintext migration implemented; full security audit and device validation remain |
 | 2. Screen & phone assistant | Accessibility screen context, confirmation-gated visible actions | User enables Accessibility; screen context is temporary; password fields excluded; every action requires confirmation | Merged to main |
 | 3. Voice intelligence | Language selection, speech recognition, TTS voice discovery/selection, companion voice profiles and lifecycle handling | Voice permission is explicit; installed TTS voices can be selected per companion; recognizer cancellation prevents late results after leaving Live Voice; unsupported voices fall back with a message | Core controls implemented; custom provider, wake-word and continuous conversation remain planned |
 | 4. Internal workspace | In-app browser/windows, Media3 playback, background audio, navigation and session continuity | Media continues only through the media service; WebViews disable file/content access, popups and mixed content; Safe Browsing is enabled where supported | Existing workspace plus WebView hardening; device validation remains |
@@ -45,6 +45,8 @@ This plan tracks the integrated product upgrade. It is intentionally test-gated:
 ## Definition of done
 
 A phase is not complete merely because its screen or settings exist. It must have working runtime behavior, graceful permission/error handling, tests or a documented device-validation checklist, and a successful CI build on the exact PR head.
+
+- Custom Gemini API keys are now stored as AES-GCM ciphertext in the app's private preferences with the key held by Android Keystore. A legacy plaintext key is migrated and removed after successful encryption. The encrypted preference file is excluded from cloud backup and device transfer. Text chat uses the saved key in the `x-goog-api-key` request header; image analysis still uses the Firebase AI path.
 
 ## Firebase deployment requirements
 

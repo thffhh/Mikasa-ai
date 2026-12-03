@@ -422,6 +422,33 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var newCharVoiceLanguage by remember { mutableStateOf("bn-BD") }
     var newCharAvatarImageUrl by remember { mutableStateOf("") }
     var newCharAvatarModelUrl by remember { mutableStateOf("") }
+    var newCharVoiceAssetUrl by remember { mutableStateOf("") }
+
+    fun uploadTargetId(): String = editingCharacterId.ifBlank {
+        newCharName.lowercase().replace(Regex("[^a-z0-9_]"), "_").take(64)
+    }
+
+    val avatarAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uploadTargetId().isNotBlank()) {
+            viewModel.adminUploadCharacterAsset(uploadTargetId(), "avatar", uri) { newCharAvatarImageUrl = it }
+        } else if (uri != null) {
+            viewModel.reportBanner("Enter the companion name before uploading an asset.")
+        }
+    }
+    val modelAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uploadTargetId().isNotBlank()) {
+            viewModel.adminUploadCharacterAsset(uploadTargetId(), "model", uri) { newCharAvatarModelUrl = it }
+        } else if (uri != null) {
+            viewModel.reportBanner("Enter the companion name before uploading an asset.")
+        }
+    }
+    val voiceAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uploadTargetId().isNotBlank()) {
+            viewModel.adminUploadCharacterAsset(uploadTargetId(), "voice", uri) { newCharVoiceAssetUrl = it }
+        } else if (uri != null) {
+            viewModel.reportBanner("Enter the companion name before uploading an asset.")
+        }
+    }
 
     CosmicBackdrop(accentColor = MikasaCrimson) {
         LazyColumn(
@@ -552,6 +579,23 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     OutlinedTextField(value = newCharVoiceLanguage, onValueChange = { newCharVoiceLanguage = it.take(20) }, label = { Text("Voice language tag") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { avatarAssetPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                            Text("Upload Image", color = ElectricCyan)
+                        }
+                        OutlinedButton(onClick = { modelAssetPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
+                            Text("Upload GLB", color = ElectricCyan)
+                        }
+                    }
+                    OutlinedButton(onClick = { voiceAssetPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Upload Voice Sample", color = ElectricCyan)
+                    }
+                    Text(
+                        if (newCharVoiceAssetUrl.isBlank()) "Voice sample not uploaded. Uploaded audio is stored as an asset reference; it is not a custom TTS voice until a compatible voice provider is integrated."
+                        else "Voice sample uploaded. Save the profile to publish the asset reference.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
                     Text("Voice is selected from voices installed on this device. A valid HTTPS GLB URL opens the interactive 3D viewer; large models may be slow on low-RAM phones. Avatar image remains the fallback.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     OutlinedButton(
                         onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName) },
@@ -577,6 +621,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         voiceLanguageTag = newCharVoiceLanguage,
                                         avatarImageUrl = newCharAvatarImageUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         avatarModelUrl = newCharAvatarModelUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
+                                        voiceAssetUrl = newCharVoiceAssetUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
                                         enabled = newCharEnabled
                                     )
@@ -592,6 +637,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                 newCharVoiceName = ""
                                 newCharAvatarImageUrl = ""
                                 newCharAvatarModelUrl = ""
+                                newCharVoiceAssetUrl = ""
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -622,6 +668,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         newCharVoiceLanguage = c.voiceLanguageTag.ifBlank { "bn-BD" }
                         newCharAvatarImageUrl = c.avatarImageUrl
                         newCharAvatarModelUrl = c.avatarModelUrl
+                        newCharVoiceAssetUrl = c.voiceAssetUrl
                     }
                 ) {
                     Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)

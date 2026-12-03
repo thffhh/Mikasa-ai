@@ -13,7 +13,7 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -28,13 +28,20 @@ jobs:
 
       - name: Generate original rigged companion prototypes
         run: |
-          mkdir -p build/characters
+          mkdir -p build/characters build/wardrobe
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/blender/generate_original_companions.py -- --output-dir build/characters
           test -s build/characters/mikasa.glb
           test -s build/characters/eren.glb
-          ls -lh build/characters/*.glb
-          sha256sum build/characters/*.glb
           python3 tools/blender/validate_glb.py build/characters/mikasa.glb build/characters/eren.glb
+
+      - name: Generate modular wardrobe assets
+        run: |
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/blender/generate_wardrobe.py -- --output-dir build/wardrobe
+          test -s build/wardrobe/scout_uniform.glb
+          test -s build/wardrobe/night_casual.glb
+          python3 tools/blender/validate_wardrobe.py build/wardrobe/scout_uniform.glb build/wardrobe/night_casual.glb
+          ls -lh build/characters/*.glb build/wardrobe/*.glb
+          sha256sum build/characters/*.glb build/wardrobe/*.glb
 
       - name: Bundle generated GLB files into the Android app
         if: github.event_name == 'push'
@@ -43,16 +50,16 @@ jobs:
           git fetch origin "$GITHUB_REF_NAME"
           git checkout "$GITHUB_REF_NAME"
           git reset --hard "origin/$GITHUB_REF_NAME"
-          mkdir -p app/src/main/assets/characters
-          cp build/characters/mikasa.glb app/src/main/assets/characters/mikasa.glb
-          cp build/characters/eren.glb app/src/main/assets/characters/eren.glb
-          git add app/src/main/assets/characters/*.glb
+          mkdir -p app/src/main/assets/characters app/src/main/assets/wardrobe
+          cp build/characters/*.glb app/src/main/assets/characters/
+          cp build/wardrobe/*.glb app/src/main/assets/wardrobe/
+          git add app/src/main/assets/characters/*.glb app/src/main/assets/wardrobe/*.glb
           if git diff --cached --quiet; then
             echo "Generated GLB assets are already current."
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Bundle generated original Mikasa and Eren 3D models"
+            git commit -m "Bundle generated companion and wardrobe GLB assets"
             pushed=0
             for attempt in 1 2 3; do
               git fetch origin "$GITHUB_REF_NAME"
@@ -66,10 +73,12 @@ jobs:
             test "$pushed" = "1"
           fi
 
-      - name: Upload GLB model artifacts
+      - name: Upload 3D model artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mikasa-eren-original-3d-prototypes
-          path: build/characters/*.glb
+          name: mikasa-eren-characters-and-wardrobe
+          path: |
+            build/characters/*.glb
+            build/wardrobe/*.glb
           if-no-files-found: error
           retention-days: 30

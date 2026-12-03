@@ -108,9 +108,9 @@ class MikasaAccessibilityService : AccessibilityService() {
         if (cleanLabel.isBlank()) return false
         val root = rootInActiveWindow ?: return false
         val matches = mutableListOf<AccessibilityNodeInfo>()
-        collectMatchingNodes(root, cleanLabel, matches) { node ->
+        collectMatchingNodes(root, cleanLabel, matches, predicate = { node ->
             node.isClickable && !node.isPassword
-        }
+        })
         return matches.singleOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     }
 
@@ -120,9 +120,9 @@ class MikasaAccessibilityService : AccessibilityService() {
         if (cleanLabel.isBlank()) return false
         val root = rootInActiveWindow ?: return false
         val matches = mutableListOf<AccessibilityNodeInfo>()
-        collectMatchingNodes(root, cleanLabel, matches) { node ->
+        collectMatchingNodes(root, cleanLabel, matches, predicate = { node ->
             node.isEditable && !node.isPassword
-        }
+        })
         val target = matches.singleOrNull() ?: return false
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)

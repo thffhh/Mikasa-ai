@@ -582,16 +582,20 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     OutlinedTextField(value = newCharVoiceLanguage, onValueChange = { newCharVoiceLanguage = it.take(20) }, label = { Text("Voice language tag") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { avatarAssetPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
-                            Text("Upload Image", color = ElectricCyan)
+                    if (viewModel.userEmail.equals("devineitachi6@gmail.com", ignoreCase = true)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { avatarAssetPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                                Text("Upload Image", color = ElectricCyan)
+                            }
+                            OutlinedButton(onClick = { modelAssetPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
+                                Text("Upload GLB", color = ElectricCyan)
+                            }
                         }
-                        OutlinedButton(onClick = { modelAssetPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
-                            Text("Upload GLB", color = ElectricCyan)
+                        OutlinedButton(onClick = { voiceAssetPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Upload Voice Sample", color = ElectricCyan)
                         }
-                    }
-                    OutlinedButton(onClick = { voiceAssetPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Upload Voice Sample", color = ElectricCyan)
+                    } else {
+                        Text("Direct Storage uploads are temporarily restricted to the verified owner account. Admins can still enter HTTPS asset URLs above.", style = MaterialTheme.typography.bodySmall, color = AmberSignal)
                     }
                     Text(
                         if (newCharVoiceAssetUrl.isBlank()) "Voice sample not uploaded. Uploaded audio is stored as an asset reference; it is not a custom TTS voice until a compatible voice provider is integrated."

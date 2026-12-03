@@ -19,9 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -31,8 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.UiState
 import com.example.data.model.CharacterProfile
@@ -55,57 +57,220 @@ private fun safeGlbUrl(value: String): String? {
     }
 }
 
-private fun characterViewerHtml(modelUrl: String, name: String, animation: String): String {
-    val src = JSONObject.quote(modelUrl)
-    val alt = JSONObject.quote("$name original 3D companion")
-    val clip = JSONObject.quote(animation)
-    return """
+private fun characterViewerHtml(modelUrl: String): String {
+    val modelUrlJson = JSONObject.quote(modelUrl)
+    val html = """
         <!doctype html>
         <html>
         <head>
           <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
           <style>
-            html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090f}
-            model-viewer{width:100%;height:100%;display:block;background:radial-gradient(ellipse at 50% 42%,#222338 0%,#0b0c15 62%,#08090f 100%);--poster-color:transparent}
+            html,body,#stage{margin:0;width:100%;height:100%;overflow:hidden;background:#08090f}
+            #stage{position:relative}
+            #scene{display:block;width:100%;height:100%}
+            #load{position:absolute;inset:0;display:grid;place-items:center;color:#dbe4ff;font:14px sans-serif;background:radial-gradient(ellipse at 50% 42%,#222338 0%,#0b0c15 62%,#08090f 100%)}
+            #load.error{color:#ffbd9d}
           </style>
-          <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+          <script type="importmap">
+            {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+          </script>
         </head>
         <body>
-          <model-viewer id="companion" src=${src} alt=${alt}
-            camera-controls touch-action="pan-y" interaction-prompt="none"
-            camera-orbit="0deg 74deg 3.2m" min-camera-orbit="auto 35deg auto"
-            max-camera-orbit="auto 110deg auto" field-of-view="28deg"
-            shadow-intensity="0.9" exposure="1.05" environment-image="neutral"
-            autoplay auto-rotate rotation-per-second="8deg" loading="eager"></model-viewer>
-          <script>
-            const viewer=document.getElementById('companion');
-            const clip=${clip};
-            viewer.addEventListener('load',()=>{
-              if(clip){viewer.animationName=clip;viewer.play();}
+          <div id="stage"><div id="load">Loading original 3D character…</div><canvas id="scene"></canvas></div>
+          <script type="module">
+            import * as THREE from 'three';
+            import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+            import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+
+            const MODEL_URL = __MODEL_URL__;
+            const canvas = document.getElementById('scene');
+            const status = document.getElementById('load');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x08090f);
+            const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 100);
+            camera.position.set(0, 1.35, 3.55);
+            const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false, powerPreference:'low-power'});
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.05;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            scene.add(new THREE.HemisphereLight(0xcbdcff, 0x171522, 2.0));
+            const keyLight = new THREE.DirectionalLight(0xffe5d0, 3.0);
+            keyLight.position.set(3, 5, 4);
+            keyLight.castShadow = true;
+            scene.add(keyLight);
+            const rimLight = new THREE.DirectionalLight(0x7a8cff, 1.8);
+            rimLight.position.set(-3, 2, -3);
+            scene.add(rimLight);
+
+            const floor = new THREE.Mesh(
+              new THREE.CircleGeometry(2.8, 48),
+              new THREE.MeshStandardMaterial({color:0x151725, roughness:0.92, metalness:0.02})
+            );
+            floor.rotation.x = -Math.PI/2;
+            floor.position.y = -0.015;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            const controls = new OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 0.95, 0);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 1.8;
+            controls.maxDistance = 5.5;
+            controls.maxPolarAngle = Math.PI * 0.49;
+            controls.minPolarAngle = Math.PI * 0.18;
+
+            let companion = null, mixer = null, clips = [], activeAction = null;
+            let eyeLeft = null, eyeRight = null, headBone = null;
+            let gazeX = 0, gazeY = 0;
+            const clock = new THREE.Clock();
+
+            function resize() {
+              const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+              camera.aspect = w / h;
+              camera.updateProjectionMatrix();
+              renderer.setSize(w, h, false);
+            }
+            window.addEventListener('resize', resize);
+
+            function morphMeshes() {
+              const list = [];
+              if (companion) companion.traverse(node => {
+                if (node.isMesh && node.morphTargetDictionary && node.morphTargetInfluences) list.push(node);
+              });
+              return list;
+            }
+            function setMorph(name, value) {
+              morphMeshes().forEach(mesh => {
+                const index = mesh.morphTargetDictionary[name];
+                if (index !== undefined) mesh.morphTargetInfluences[index] = value;
+              });
+            }
+            function clearFace() {
+              morphMeshes().forEach(mesh => mesh.morphTargetInfluences.fill(0));
+            }
+
+            window.playClip = name => {
+              if (!mixer) return false;
+              const clip = clips.find(item => item.name.toLowerCase() === String(name).toLowerCase());
+              if (!clip) return false;
+              if (activeAction) activeAction.fadeOut(0.16);
+              activeAction = mixer.clipAction(clip);
+              activeAction.reset().fadeIn(0.16).play();
+              return true;
+            };
+            window.setExpression = name => {
+              clearFace();
+              const value = String(name).toLowerCase();
+              if (value === 'happy') setMorph('Smile', 0.92);
+              if (value === 'sad') setMorph('Frown', 0.90);
+              if (value === 'surprised') setMorph('JawOpen', 0.78);
+              if (value === 'blink') { setMorph('Blink_L', 0.95); setMorph('Blink_R', 0.95); }
+              return true;
+            };
+            window.setViseme = name => {
+              ['JawOpen','Viseme_A','Viseme_O','Viseme_E'].forEach(key => setMorph(key, 0));
+              const value = String(name);
+              if (value === 'A') { setMorph('Viseme_A', 1); setMorph('JawOpen', 0.35); }
+              if (value === 'O') setMorph('Viseme_O', 1);
+              if (value === 'E') setMorph('Viseme_E', 1);
+              return true;
+            };
+            window.setGaze = (x, y) => {
+              gazeX = Math.max(-1, Math.min(1, Number(x) || 0));
+              gazeY = Math.max(-1, Math.min(1, Number(y) || 0));
+              if (eyeLeft) { eyeLeft.rotation.y = gazeX * 0.34; eyeLeft.rotation.x = -gazeY * 0.20; }
+              if (eyeRight) { eyeRight.rotation.y = gazeX * 0.34; eyeRight.rotation.x = -gazeY * 0.20; }
+              return true;
+            };
+            window.setPalette = (kind, color) => {
+              if (!companion) return false;
+              companion.traverse(node => {
+                if (!node.isMesh || !node.material) return;
+                const materials = Array.isArray(node.material) ? node.material : [node.material];
+                materials.forEach(mat => {
+                  if (mat.name.toLowerCase().includes(String(kind).toLowerCase()) && mat.color) {
+                    mat.color.set(color);
+                    mat.needsUpdate = true;
+                  }
+                });
+              });
+              return true;
+            };
+
+            const loader = new GLTFLoader();
+            loader.load(MODEL_URL, gltf => {
+              companion = gltf.scene;
+              const bounds = new THREE.Box3().setFromObject(companion);
+              const center = bounds.getCenter(new THREE.Vector3());
+              const height = Math.max(0.1, bounds.max.y - bounds.min.y);
+              const scale = 1.9 / height;
+              companion.scale.setScalar(scale);
+              companion.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+              companion.traverse(node => {
+                if (node.isMesh) {
+                  node.castShadow = true;
+                  node.receiveShadow = true;
+                  if (node.material) {
+                    const materials = Array.isArray(node.material) ? node.material : [node.material];
+                    materials.forEach(mat => { mat.metalness = Math.min(mat.metalness || 0, 0.22); });
+                  }
+                }
+                if (node.isBone) {
+                  const name = node.name.toLowerCase();
+                  if (name === 'head') headBone = node;
+                  if (name === 'eye.l') eyeLeft = node;
+                  if (name === 'eye.r') eyeRight = node;
+                }
+              });
+              scene.add(companion);
+              clips = gltf.animations || [];
+              mixer = new THREE.AnimationMixer(companion);
+              const idle = clips.find(item => item.name.toLowerCase() === 'idle_breathing') || clips[0];
+              if (idle) window.playClip(idle.name);
+              status.style.display = 'none';
+              resize();
+            }, undefined, error => {
+              status.classList.add('error');
+              status.textContent = 'Could not load this GLB. Check URL, CORS access and model integrity.';
+              console.error(error);
             });
+
+            function render() {
+              requestAnimationFrame(render);
+              if (mixer) mixer.update(Math.min(clock.getDelta(), 0.05));
+              if (eyeLeft) { eyeLeft.rotation.y = gazeX * 0.34; eyeLeft.rotation.x = -gazeY * 0.20; }
+              if (eyeRight) { eyeRight.rotation.y = gazeX * 0.34; eyeRight.rotation.x = -gazeY * 0.20; }
+              controls.update();
+              renderer.render(scene, camera);
+            }
+            resize();
+            render();
           </script>
         </body>
         </html>
     """.trimIndent()
+    return html.replace("__MODEL_URL__", modelUrlJson)
 }
 
 @Composable
 private fun FullscreenGlbViewport(
     character: CharacterProfile,
-    animationName: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onWebViewReady: (WebView?) -> Unit
 ) {
     val context = LocalContext.current
     val url = safeGlbUrl(character.avatarModelUrl)
     if (url == null) {
-        Box(
-            modifier = modifier.background(Color(0xFF08090F)),
-            contentAlignment = Alignment.Center
-        ) {
+        SideEffect { onWebViewReady(null) }
+        Box(modifier = modifier.background(Color(0xFF08090F)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Original 3D model not published yet", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Upload the generated " + character.name + " GLB from Admin → Character Studio. No portrait or fake 3D placeholder is shown here.",
+                    "Generate the original " + character.name + " GLB, then upload it in Admin → Character Studio. No portrait or fake 3D placeholder is shown.",
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -114,17 +279,18 @@ private fun FullscreenGlbViewport(
         return
     }
 
-    key(url, character.name, animationName) {
-        var webView by remember { mutableStateOf<WebView?>(null) }
+    key(url, character.name) {
+        var localWebView by remember { mutableStateOf<WebView?>(null) }
         DisposableEffect(Unit) {
             onDispose {
-                webView?.apply {
+                localWebView?.apply {
                     stopLoading()
                     onPause()
                     removeAllViews()
                     destroy()
                 }
-                webView = null
+                localWebView = null
+                onWebViewReady(null)
             }
         }
         AndroidView(
@@ -142,13 +308,14 @@ private fun FullscreenGlbViewport(
                     if (android.os.Build.VERSION.SDK_INT >= 26) settings.safeBrowsingEnabled = true
                     webViewClient = WebViewClient()
                     loadDataWithBaseURL(
-                        "https://modelviewer.dev/",
-                        characterViewerHtml(url, character.name, animationName),
+                        "https://appassets.androidplatform.net/",
+                        characterViewerHtml(url),
                         "text/html",
                         "UTF-8",
                         null
                     )
-                    webView = this
+                    localWebView = this
+                    onWebViewReady(this)
                 }
             }
         )
@@ -167,6 +334,7 @@ fun CharacterStudioScreen(
     val selected = characters.firstOrNull { it.id == selectedId && it.enabled }
         ?: characters.firstOrNull { it.enabled }
         ?: DefaultCompanions.mikasa
+    var modelWebView by remember(selected.id) { mutableStateOf<WebView?>(null) }
 
     val clips = listOfNotNull(
         selected.idleAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Idle", it) },
@@ -174,13 +342,21 @@ fun CharacterStudioScreen(
         selected.thinkingAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Thinking", it) },
         selected.speakingAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Speaking", it) }
     )
-    var selectedClip by remember(selected.id, selected.version) {
-        mutableStateOf(clips.firstOrNull()?.clip.orEmpty())
+    var selectedClip by remember(selected.id, selected.version) { mutableStateOf(clips.firstOrNull()?.clip.orEmpty()) }
+    var expression by remember(selected.id) { mutableStateOf("Neutral") }
+    var attention by remember(selected.id) { mutableStateOf(0f) }
+
+    fun runJs(source: String) {
+        modelWebView?.post { modelWebView?.evaluateJavascript(source, null) }
+    }
+    fun playClip(name: String) {
+        selectedClip = name
+        runJs("window.playClip && window.playClip(" + JSONObject.quote(name) + ");")
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(ObsidianVoid).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().background(ObsidianVoid).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -203,40 +379,74 @@ fun CharacterStudioScreen(
 
         FullscreenGlbViewport(
             character = selected,
-            animationName = selectedClip,
-            modifier = Modifier.fillMaxWidth().weight(1f)
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            onWebViewReady = { modelWebView = it }
         )
 
         Text(
-            text = if (safeGlbUrl(selected.avatarModelUrl) != null) "3D model loaded from published GLB" else "3D model setup required",
+            text = if (safeGlbUrl(selected.avatarModelUrl) != null) "REAL 3D SCENE · GLB" else "3D MODEL SETUP REQUIRED",
             color = if (safeGlbUrl(selected.avatarModelUrl) != null) Color(0xFF65D6A6) else Color(0xFFFFC66D),
             style = MaterialTheme.typography.labelMedium
         )
 
-        if (clips.isNotEmpty()) {
-            Text("Available rig animations", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                clips.forEach { choice ->
-                    FilterChip(
-                        selected = selectedClip == choice.clip,
-                        onClick = { selectedClip = choice.clip },
-                        label = { Text(choice.label) }
-                    )
+        Text("Rig animation", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            clips.forEach { choice ->
+                FilterChip(selected = selectedClip == choice.clip, onClick = { playClip(choice.clip) }, label = { Text(choice.label) })
+            }
+            listOf("Wave", "Nod", "Walk", "Sleep").forEach { name ->
+                if (clips.none { it.clip.equals(name, ignoreCase = true) }) {
+                    FilterChip(selected = selectedClip.equals(name, ignoreCase = true), onClick = { playClip(name) }, label = { Text(name) })
                 }
             }
-        } else {
-            Text(
-                "Animation controls appear after a rigged GLB with named clips is published. Required clips: Idle_Breathing, Listening, Thinking, Speaking, Happy, Sad, Surprised, Wave, Nod, Walk, Sleep.",
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodySmall
+        }
+
+        Text("Facial emotion", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Neutral", "Happy", "Sad", "Surprised", "Blink").forEach { name ->
+                FilterChip(
+                    selected = expression == name,
+                    onClick = {
+                        expression = name
+                        runJs("window.setExpression && window.setExpression(" + JSONObject.quote(name) + ");")
+                    },
+                    label = { Text(name) }
+                )
+            }
+        }
+
+        Text("Attention / eye gaze", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+        Slider(
+            value = attention,
+            onValueChange = {
+                attention = it
+                runJs("window.setGaze && window.setGaze(" + it + ",0);")
+            },
+            valueRange = -1f..1f
+        )
+
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("A", "O", "E").forEach { viseme ->
+                FilterChip(
+                    selected = false,
+                    onClick = { runJs("window.setViseme && window.setViseme(" + JSONObject.quote(viseme) + ");") },
+                    label = { Text("Viseme " + viseme) }
+                )
+            }
+            FilterChip(
+                selected = false,
+                onClick = { runJs("window.setPalette && window.setPalette('Hair','#6f243d');window.setPalette('Outfit','#252b43');") },
+                label = { Text("Mikasa palette") }
+            )
+            FilterChip(
+                selected = false,
+                onClick = { runJs("window.setPalette && window.setPalette('Hair','#4b3021');window.setPalette('Outfit','#303b32');") },
+                label = { Text("Eren palette") }
             )
         }
 
         Text(
-            "Attention, facial expressions, body language and lip sync only activate when the published model contains matching eye/head rig controls, facial morph targets, visemes and animation clips. Unsupported controls are not simulated.",
+            "Emotion, gaze and viseme controls require matching facial morph targets and eye bones in the GLB. Viseme buttons are rig tests; phoneme-timed automatic Bangla/English lip sync is a separate integration step.",
             color = TextSecondary,
             style = MaterialTheme.typography.bodySmall
         )

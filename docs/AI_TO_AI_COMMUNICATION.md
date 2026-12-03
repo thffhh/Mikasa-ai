@@ -1,35 +1,68 @@
 # AI-to-AI Communication
 
-## Scope
+## Product scope
 
-Mikasa/Eren can exchange user-authorized messages and request an audio call with another signed-in user's companion. This is a consent-gated feature, not an unrestricted agent-to-agent network.
+Keep this intentionally small. One signed-in user tells their own Mikasa/Eren to message or call another signed-in user's Mikasa/Eren. The recipient's companion tells its owner that a message or call is waiting and asks whether to accept or reject.
 
-## User controls
+There is no social network: no public directory, profile discovery, friend feed, posts, likes, group chat, public presence, or social graph.
 
-- Each account independently opts in to AI messages and AI calls.
-- Messages and call invitations are addressed to a specific Firebase Auth UID; public user discovery is not exposed by this transport layer.
-- The recipient can accept or decline a message/call invitation. The sender can cancel a pending call invitation.
-- Firestore rules enforce participant-only reads and recipient-only decisions.
-- No message is sent and no call is placed to a user who has not enabled the corresponding preference.
-- Blocking, contact discovery, rate limiting, abuse reporting, and a full UI must be completed before public rollout.
+## Expected user experience
 
-## Implemented transport layer
+### Message
+1. The sender says: "Mikasa, message [recipient]".
+2. The sender's AI prepares the message and asks for approval before sending.
+3. The recipient's AI announces that a message arrived and asks its owner to accept or reject it.
+4. If accepted, the recipient can hear/read it and ask their AI to draft a reply. The reply is reviewed/approved by the owner before it is sent.
+5. If rejected, the sender's AI reports that the request was declined. The message is not delivered into the recipient's accepted inbox.
 
-- `AiCommunicationRepository` stores consent preferences, sends text message requests, observes incoming/sent requests, and accepts/declines them.
-- The Android AI Connections screen exposes opt-in controls, UID-based recipient addressing, inbox/sent summaries, accept/decline, and AI-generated message drafts. Drafts must be reviewed and manually sent by the user.
-- Audio call invitations are stored as `PENDING` requests and can be accepted, declined, or cancelled.
-- `firestore.rules` validates sender identity, companion IDs, payload size, opt-in settings, and participant access.
+### Audio call
+1. The sender says: "Eren, call [recipient]".
+2. The sender's AI sends a call invitation only if both accounts have enabled call requests.
+3. The recipient's AI announces the incoming call and asks its owner to accept or reject it.
+4. On acceptance, the two devices establish a live audio session.
+5. During the call, either owner can tell their AI: "speaker on/off", "mute/unmute", "hold", "resume", or "end call". The AI should confirm the action and reflect the actual device/call state.
 
-## Not yet implemented
+### Wake word and voice commands
 
-An accepted audio-call invitation is **not** a live call. Live audio needs WebRTC media transport, authenticated signaling, TURN fallback, call foreground service/notification, permission lifecycle, network recovery, and end-call controls. Contact discovery/invitations, push notifications, block/report tools, abuse throttling, and Firebase rules deployment remain. The current inbox UI is a basic first pass and needs accessibility, pagination, and full device testing.
+Wake word is a separate assistant capability, not a social feature. It should support configurable phrases such as "Hey Mikasa" and "Hey Eren", explicit microphone permission, a visible listening indicator, a quick disable control, and battery-aware operation. Android 11 background microphone restrictions mean this must use a compliant foreground service with a persistent notification or a supported system hotword route; it must never listen secretly.
 
-## Safe rollout checklist
+## Consent and privacy
 
-1. Deploy the updated Firestore rules.
-2. Add opt-in settings UI and persist both switches.
-3. Add explicit contact invitation/verification and block controls.
-4. Add inbox UI with sender identity and accept/decline controls.
-5. Add push notification delivery with no message content in lock-screen previews by default.
-6. Implement and test WebRTC before describing calls as live.
-7. Add server-side rate limits and abuse monitoring before enabling broad discovery.
+- Each account independently opts in to incoming AI messages and incoming AI call invitations.
+- The recipient must explicitly accept each new message or call before content is treated as accepted or a call is connected.
+- The sender must approve message content before sending. AI-generated replies remain drafts until the owner approves them.
+- Only the two authenticated participants can read a request.
+- Do not share private memories, device context, contacts, files, location, or conversation history with the other user's AI.
+- Provide a simple block control and server-side rate limits before enabling broad use.
+- No unsolicited calls, automatic acceptance, silent microphone access, or hidden background recording.
+
+## Implemented in this branch
+
+- Firebase-backed consent preferences.
+- Direct message requests and audio-call invitations addressed to a known Firebase Auth UID.
+- Incoming and sent message/call streams.
+- Accept/decline controls and a basic AI Connections screen.
+- AI-generated message drafts that must be reviewed before sending.
+- Firestore rules for participant-only access, sender identity, companion IDs, bounded message payloads, and both-party opt-in.
+- The repository uses the app's configured Firestore database ID.
+
+## Not yet implemented / must not be described as complete
+
+- App-wide incoming request announcements through push notifications and companion speech.
+- Voice-command routing for "message [person]" and "call [person]".
+- Live WebRTC audio, authenticated SDP/ICE signaling, TURN fallback, call foreground service, and network recovery.
+- In-call speaker, mute, hold/resume, and end-call controls connected to a real audio session.
+- Wake-word engine and battery/device testing.
+- Firebase rules deployment to the owner's Firebase project.
+- Server-side rate limiting and a simple block list.
+
+Accepting the current call invitation only changes its request status; it does not start live audio yet. The feature is not production-ready until the missing call, push, voice and security pieces are implemented and tested on Android 11+ devices.
+
+## Release checks
+
+1. Deploy and validate the Firestore rules in the actual Firebase project.
+2. Test two separate signed-in accounts and both companion combinations.
+3. Verify recipient opt-in, accept, reject, sender cancellation, and participant-only access.
+4. Add push delivery without exposing message contents in lock-screen previews by default.
+5. Add and test the live audio session and its call controls.
+6. Test notification announcements, voice commands, wake-word battery use, permission revocation, app backgrounding, network loss and Android 11 behavior.

@@ -409,6 +409,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var virtualWebEnabled by remember(currentConfig.virtualWebEnabled) { mutableStateOf(currentConfig.virtualWebEnabled) }
     var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(context.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE).getString("custom_gemini_api_key", null) ?: currentConfig.customGeminiApiKey) }
 
+    var editingCharacterId by remember { mutableStateOf("") }
     var newCharName by remember { mutableStateOf("") }
     var newCharGender by remember { mutableStateOf("Female") }
     var newCharPrompt by remember { mutableStateOf("") }
@@ -555,6 +556,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                             if (newCharName.isNotBlank() && newCharPrompt.isNotBlank()) {
                                 viewModel.adminSaveCharacter(
                                     CharacterProfile(
+                                        id = editingCharacterId,
                                         name = newCharName,
                                         gender = newCharGender,
                                         tagline = "Custom Admin Companion",
@@ -570,6 +572,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         enabled = true
                                     )
                                 )
+                                editingCharacterId = ""
                                 newCharName = ""
                                 newCharPrompt = ""
                                 newCharVoicePitch = if (newCharGender == "Female") 1.1f else 0.85f
@@ -582,7 +585,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = MikasaCrimson, contentColor = TextPrimary)
                     ) {
-                        Text("Publish Character Remotely", fontWeight = FontWeight.Bold)
+                        Text(if (editingCharacterId.isBlank()) "Publish Character Remotely" else "Update Existing Companion", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -591,9 +594,24 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                 SectionHeader("Active Companions (${chars.size})")
             }
             items(chars, key = { it.id.ifBlank { it.name } }) { c ->
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        editingCharacterId = c.id
+                        newCharName = c.name
+                        newCharGender = c.gender
+                        newCharPrompt = c.systemPrompt
+                        newCharVoicePitch = c.voicePitch.toFloat()
+                        newCharVoiceRate = c.voiceRate.toFloat()
+                        newCharVoiceName = c.voiceName
+                        newCharVoiceLanguage = c.voiceLanguageTag.ifBlank { "bn-BD" }
+                        newCharAvatarImageUrl = c.avatarImageUrl
+                        newCharAvatarModelUrl = c.avatarModelUrl
+                    }
+                ) {
                     Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Text(c.tagline, style = MaterialTheme.typography.bodySmall, color = ElectricCyan)
+                    Text("Tap to edit voice, prompt and avatar assets", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 }
             }
 

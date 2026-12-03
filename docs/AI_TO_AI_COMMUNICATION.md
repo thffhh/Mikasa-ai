@@ -48,11 +48,12 @@ Wake word is a separate assistant capability, not a social feature. It should su
 
 ## Not yet implemented / must not be described as complete
 
-- App-wide incoming request announcements through push notifications and companion speech.
-- Voice-command routing for "message [person]" and "call [person]".
+- App-wide incoming request announcements through push notifications and companion speech (current TTS announcement only runs while AI Connections is open).
+- Contact-name lookup or a saved trusted-contact alias list; current voice send commands need the recipient's exact Firebase Auth UID.
 - Live WebRTC audio, authenticated SDP/ICE signaling, TURN fallback, call foreground service, and network recovery.
 - In-call speaker, mute, hold/resume, and end-call controls connected to a real audio session.
 - Wake-word engine and battery/device testing.
+- Voice-controlled in-call speaker, mute, hold/resume and end controls (these must be connected to a real WebRTC call session).
 - Firebase rules deployment to the owner's Firebase project.
 - Server-side rate limiting and a simple block list.
 

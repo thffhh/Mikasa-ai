@@ -69,7 +69,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,7 +195,6 @@ private fun CompanionModelViewer(
     modelName: String,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     DisposableEffect(Unit) {
@@ -250,7 +248,7 @@ private fun CompanionModelViewer(
                           <model-viewer src="$escapedUrl" alt="$escapedName 3D companion"
                             camera-controls auto-rotate rotation-per-second="18deg"
                             interaction-prompt="none" shadow-intensity="0.8"
-                            loading="eager"></model-viewer>
+                            autoplay loading="eager"></model-viewer>
                         </body>
                         </html>
                     """.trimIndent()
@@ -270,7 +268,7 @@ private fun CompanionModelViewer(
                         <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
                         <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}</style>
                         <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
-                        </head><body><model-viewer src="$escapedUrl" alt="$escapedName 3D companion" camera-controls auto-rotate rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="0.8" loading="eager"></model-viewer></body></html>
+                        </head><body><model-viewer src="$escapedUrl" alt="$escapedName 3D companion" camera-controls auto-rotate rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="0.8" autoplay loading="eager"></model-viewer></body></html>
                     """.trimIndent()
                     view.loadDataWithBaseURL("https://modelviewer.dev/", html, "text/html", "UTF-8", null)
                 }

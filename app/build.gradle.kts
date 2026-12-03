@@ -64,6 +64,11 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+
+// Use the canonical Maven Central endpoint for Robolectric Android SDK artifacts.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+}
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true

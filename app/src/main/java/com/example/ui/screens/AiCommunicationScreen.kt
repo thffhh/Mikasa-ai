@@ -26,11 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.repository.AiCommunicationRepository
+import com.example.data.ai.MikasaAiEngine
+import com.example.data.model.DefaultCompanions
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @Composable
 fun AiCommunicationScreen() {
     val repository = remember { AiCommunicationRepository() }
+    val aiEngine = remember { MikasaAiEngine() }
     val incomingMessages by remember(repository) { repository.observeIncomingMessages() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val sentMessages by remember(repository) { repository.observeSentMessages() }
@@ -48,6 +52,7 @@ fun AiCommunicationScreen() {
     var fromCompanion by remember { mutableStateOf("mikasa") }
     var toCompanion by remember { mutableStateOf("mikasa") }
     var status by remember { mutableStateOf("AI-to-AI communication is off until you opt in.") }
+    var isGenerating by remember { mutableStateOf(false) }
 
     LaunchedEffect(repository) {
         repository.loadPreferences().onSuccess {
@@ -120,6 +125,31 @@ fun AiCommunicationScreen() {
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3
                 )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            isGenerating = true
+                            status = "Your companion is drafting a message. Review it before sending."
+                            try {
+                                val companion = if (fromCompanion == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
+                                aiEngine.streamCompanionReply(
+                                    companion = companion,
+                                    userPrompt = "Draft a friendly, respectful opening message from ${companion.name} to another user's ${toCompanion} AI companion. Invite a conversation, do not claim private knowledge about the recipient, do not pressure them, and keep it under 900 characters. Return only the message text.",
+                                    historyPairs = emptyList(),
+                                    memories = emptyList(),
+                                    deviceSummary = "No private device context is shared in this communication."
+                                ).collect { draft -> messageBody = draft.take(4000) }
+                                status = "AI draft ready. Review and edit it before sending."
+                            } catch (error: Exception) {
+                                status = error.localizedMessage ?: "AI could not draft this message."
+                            } finally {
+                                isGenerating = false
+                            }
+                        }
+                    },
+                    enabled = !isGenerating,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isGenerating) "Drafting with AI…" else "Draft message with AI") }
                 Button(
                     onClick = {
                         scope.launch {

@@ -57,11 +57,20 @@ class AiCommunicationRepository(
         auth.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Sign in before using AI-to-AI communication.")
 
-    private suspend fun <T> execute(block: suspend () -> T): Result<T> = try {\n        Result.success(block())\n    } catch (error: CancellationException) {\n        throw error\n    } catch (error: Exception) {\n        Result.failure(error)\n    }\n\n    private fun requireCompanion(id: String): String =\n        id.takeIf { it == "mikasa" || it == "eren" }
+    private suspend fun <T> execute(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    private fun requireCompanion(id: String): String =
+        id.takeIf { it == "mikasa" || it == "eren" }
             ?: throw IllegalArgumentException("Unknown companion.")
 
     suspend fun updatePreferences(allowMessages: Boolean, allowCalls: Boolean): Result<Unit> =
-        runCatching {
+        execute {
             val uid = currentUid()
             db.collection("users").document(uid)
                 .collection("communication_settings").document("preferences")

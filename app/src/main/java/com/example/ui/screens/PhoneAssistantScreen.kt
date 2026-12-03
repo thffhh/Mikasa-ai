@@ -35,7 +35,7 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.viewmodel.MikasaViewModel
 
 @Composable
-fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
+fun ScreenReaderAssistantScreen(viewModel: MikasaViewModel) {
     val context = LocalContext.current
     val snapshot by ScreenContextStore.snapshot.collectAsStateWithLifecycle()
 

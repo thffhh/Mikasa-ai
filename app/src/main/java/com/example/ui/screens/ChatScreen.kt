@@ -96,6 +96,7 @@ fun ChatScreen(viewModel: MikasaViewModel) {
     val activeConvId by viewModel.activeConversationId.collectAsStateWithLifecycle()
     val messagesState by viewModel.messages.collectAsStateWithLifecycle()
     val aiStream by viewModel.aiStreamState.collectAsStateWithLifecycle()
+    val voiceStatus by viewModel.voiceEngine.status.collectAsStateWithLifecycle()
 
     val companion = remember(profileState, charactersState) { viewModel.activeCompanion() }
     val activeAccent = companionAccentColor(companion.id)
@@ -151,16 +152,13 @@ fun ChatScreen(viewModel: MikasaViewModel) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                painter = painterResource(
-                                    id = if (companion.id == "eren") R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                                ),
-                                contentDescription = companion.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .border(2.dp, activeAccent, CircleShape)
+                            com.example.ui.components.EnergyCircle(
+                                companionId = companion.id,
+                                emotion = aiStream.emotion,
+                                isSpeaking = voiceStatus.speaking,
+                                isListening = voiceStatus.listening,
+                                size = 44.dp,
+                                animate = false
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {

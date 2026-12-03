@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.os.Build
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -189,10 +190,37 @@ private fun escapeHtmlAttribute(value: String): String = value
     .replace("<", "&lt;")
     .replace(">", "&gt;")
 
+private fun buildModelViewerHtml(modelUrl: String, modelName: String, animationName: String): String {
+    val escapedUrl = escapeHtmlAttribute(modelUrl)
+    val escapedName = escapeHtmlAttribute(modelName)
+    val animationAttribute = animationName.takeIf { it.isNotBlank() }
+        ?.let { "animation-name=\"${escapeHtmlAttribute(it)}\"" }
+        .orEmpty()
+    return """
+        <!doctype html>
+        <html>
+        <head>
+          <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+          <style>
+            html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+            model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}
+          </style>
+          <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+        </head>
+        <body>
+          <model-viewer src="$escapedUrl" alt="$escapedName 3D companion"
+            $animationAttribute camera-controls auto-rotate rotation-per-second="18deg"
+            interaction-prompt="none" shadow-intensity="0.8" autoplay loading="eager"></model-viewer>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
 @Composable
 private fun CompanionModelViewer(
     modelUrl: String,
     modelName: String,
+    animationName: String,
     modifier: Modifier = Modifier
 ) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -231,46 +259,37 @@ private fun CompanionModelViewer(
                         settings.safeBrowsingEnabled = true
                     }
                     webViewClient = WebViewClient()
-                    val escapedUrl = escapeHtmlAttribute(safeModelUrl)
-                    val escapedName = escapeHtmlAttribute(modelName)
-                    val html = """
-                        <!doctype html>
-                        <html>
-                        <head>
-                          <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-                          <style>
-                            html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
-                            model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}
-                          </style>
-                          <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
-                        </head>
-                        <body>
-                          <model-viewer src="$escapedUrl" alt="$escapedName 3D companion"
-                            camera-controls auto-rotate rotation-per-second="18deg"
-                            interaction-prompt="none" shadow-intensity="0.8"
-                            autoplay loading="eager"></model-viewer>
-                        </body>
-                        </html>
-                    """.trimIndent()
                     tag = "$safeModelUrl|$modelName"
-                    loadDataWithBaseURL("https://modelviewer.dev/", html, "text/html", "UTF-8", null)
+                    setTag(android.R.id.content, animationName)
+                    loadDataWithBaseURL(
+                        "https://modelviewer.dev/",
+                        buildModelViewerHtml(safeModelUrl, modelName, animationName),
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
                     webViewRef = this
                 }
             },
             update = { view ->
-                val currentKey = "$safeModelUrl|$modelName"
-                if (view.tag != currentKey) {
-                    view.tag = currentKey
-                    val escapedUrl = escapeHtmlAttribute(safeModelUrl)
-                    val escapedName = escapeHtmlAttribute(modelName)
-                    val html = """
-                        <!doctype html><html><head>
-                        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-                        <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}</style>
-                        <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
-                        </head><body><model-viewer src="$escapedUrl" alt="$escapedName 3D companion" camera-controls auto-rotate rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="0.8" autoplay loading="eager"></model-viewer></body></html>
-                    """.trimIndent()
-                    view.loadDataWithBaseURL("https://modelviewer.dev/", html, "text/html", "UTF-8", null)
+                val modelKey = "$safeModelUrl|$modelName"
+                if (view.tag != modelKey) {
+                    view.tag = modelKey
+                    view.setTag(android.R.id.content, animationName)
+                    view.loadDataWithBaseURL(
+                        "https://modelviewer.dev/",
+                        buildModelViewerHtml(safeModelUrl, modelName, animationName),
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
+                } else if (view.getTag(android.R.id.content) != animationName) {
+                    view.setTag(android.R.id.content, animationName)
+                    val quotedAnimation = JSONObject.quote(animationName)
+                    view.evaluateJavascript(
+                        "(function(){const m=document.querySelector('model-viewer');if(m){if($quotedAnimation){m.setAttribute('animation-name',$quotedAnimation);}else{m.removeAttribute('animation-name');}m.play();}})();",
+                        null
+                    )
                 }
             }
         )
@@ -288,6 +307,13 @@ fun CompanionAvatarStage(
     modifier: Modifier = Modifier
 ) {
     val isEren = companion.id.equals("eren", ignoreCase = true)
+    val activeAnimationName = when {
+        isSpeaking -> companion.speakingAnimationName.ifBlank { companion.idleAnimationName }
+        isListening -> companion.listeningAnimationName.ifBlank { companion.idleAnimationName }
+        emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL ->
+            companion.thinkingAnimationName.ifBlank { companion.idleAnimationName }
+        else -> companion.idleAnimationName
+    }
     val baseAccent by animateColorAsState(
         targetValue = when {
             isSpeaking -> NeonEmerald
@@ -414,6 +440,7 @@ fun CompanionAvatarStage(
                     CompanionModelViewer(
                         modelUrl = companion.avatarModelUrl,
                         modelName = companion.name,
+                        animationName = activeAnimationName,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else if (companion.avatarImageUrl.startsWith("https://", ignoreCase = true)) {

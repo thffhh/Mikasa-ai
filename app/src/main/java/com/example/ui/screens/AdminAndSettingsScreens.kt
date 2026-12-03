@@ -378,6 +378,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     val configState by viewModel.adminConfig.collectAsStateWithLifecycle()
     val charsState by viewModel.characters.collectAsStateWithLifecycle()
     val auditState by viewModel.auditLogs.collectAsStateWithLifecycle()
+    val installedTtsVoices by viewModel.voiceEngine.availableVoices.collectAsStateWithLifecycle()
 
     if (!isAdmin) {
         CosmicBackdrop(accentColor = MikasaCrimson) {
@@ -413,6 +414,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var newCharPrompt by remember { mutableStateOf("") }
     var newCharVoicePitch by remember { mutableStateOf(1.1f) }
     var newCharVoiceRate by remember { mutableStateOf(1.0f) }
+    var newCharVoiceName by remember { mutableStateOf("") }
+    var newCharVoiceLanguage by remember { mutableStateOf("bn-BD") }
+    var newCharAvatarImageUrl by remember { mutableStateOf("") }
+    var newCharAvatarModelUrl by remember { mutableStateOf("") }
 
     CosmicBackdrop(accentColor = MikasaCrimson) {
         LazyColumn(
@@ -522,9 +527,24 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     Slider(value = newCharVoicePitch, onValueChange = { newCharVoicePitch = it }, valueRange = 0.5f..1.5f)
                     Text("Voice speed · ${"%.2f".format(newCharVoiceRate)}", color = TextPrimary)
                     Slider(value = newCharVoiceRate, onValueChange = { newCharVoiceRate = it }, valueRange = 0.65f..1.35f)
-                    Text("Preview uses the Android TTS voice installed on this phone. Pitch changes do not guarantee a specific voice gender; an uploaded/custom voice provider will be a separate integration.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Installed Android TTS voices · ${installedTtsVoices.size}", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
+                    if (installedTtsVoices.isEmpty()) {
+                        Text("TTS voice list is loading or unavailable. The device default voice will be used.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    } else {
+                        installedTtsVoices.take(12).forEach { voice ->
+                            FilterChip(
+                                selected = newCharVoiceName == voice.name,
+                                onClick = { newCharVoiceName = if (newCharVoiceName == voice.name) "" else voice.name; newCharVoiceLanguage = voice.languageTag },
+                                label = { Text("${voice.languageTag} · ${voice.name.take(24)}${if (voice.networkRequired) " · online" else ""}") }
+                            )
+                        }
+                    }
+                    OutlinedTextField(value = newCharVoiceLanguage, onValueChange = { newCharVoiceLanguage = it.take(20) }, label = { Text("Voice language tag") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS, saved for model viewer integration)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Voice is selected from voices already installed on the device. GLB URL is stored as companion configuration; a full 3D model renderer is not included in this build yet.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     OutlinedButton(
-                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", "bn-BD", newCharVoicePitch, newCharVoiceRate) },
+                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Preview Bangla Voice", color = ElectricCyan)
@@ -542,6 +562,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         systemPrompt = newCharPrompt,
                                         voicePitch = newCharVoicePitch.toDouble(),
                                         voiceRate = newCharVoiceRate.toDouble(),
+                                        voiceName = newCharVoiceName,
+                                        voiceLanguageTag = newCharVoiceLanguage,
+                                        avatarImageUrl = newCharAvatarImageUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
+                                        avatarModelUrl = newCharAvatarModelUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
                                         enabled = true
                                     )
@@ -550,6 +574,9 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                 newCharPrompt = ""
                                 newCharVoicePitch = if (newCharGender == "Female") 1.1f else 0.85f
                                 newCharVoiceRate = 1.0f
+                                newCharVoiceName = ""
+                                newCharAvatarImageUrl = ""
+                                newCharAvatarModelUrl = ""
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),

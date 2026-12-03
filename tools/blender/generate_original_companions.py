@@ -190,6 +190,49 @@ def add_action(arm, name, keys, frame_end=48):
     strip.frame_end = frame_end
     arm.animation_data.action = None
 
+def anime_head_mesh(name, mat, armature):
+    """Create a tapered, softly sculpted anime head silhouette from authored quad rings."""
+    # z, half-width, half-depth, front/back centre offset. Forward faces -Y.
+    profile = [
+        (1.605, 0.018, 0.025, 0.012),
+        (1.625, 0.075, 0.072, 0.006),
+        (1.665, 0.112, 0.102, 0.000),
+        (1.715, 0.151, 0.130, 0.000),
+        (1.775, 0.178, 0.148, 0.000),
+        (1.845, 0.194, 0.160, 0.004),
+        (1.920, 0.198, 0.160, 0.008),
+        (1.990, 0.180, 0.145, 0.012),
+        (2.055, 0.130, 0.112, 0.016),
+        (2.090, 0.020, 0.025, 0.016),
+    ]
+    sides = 40
+    verts, faces = [], []
+    for z, rx, ry, cy in profile:
+        for i in range(sides):
+            a = math.tau * i / sides
+            verts.append((math.cos(a) * rx, cy - math.sin(a) * ry, z))
+    for ring in range(len(profile) - 1):
+        for i in range(sides):
+            a = ring * sides + i
+            b = ring * sides + (i + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
+    faces.append(tuple(range(sides - 1, -1, -1)))
+    last = (len(profile) - 1) * sides
+    faces.append(tuple(last + i for i in range(sides)))
+    mesh = bpy.data.meshes.new(name + "Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    # Subtle subdivision smooths the quad-ring silhouette without an extreme polygon count.
+    sub = obj.modifiers.new("FaceSurfaceSubdivision", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 1
+    return add_weighted(obj, armature, "head", mat)
+
 def build_character(name, palette):
     clear_scene()
     skin = material(name + "_Skin", palette["skin"], roughness=0.72)
@@ -211,7 +254,7 @@ def build_character(name, palette):
     ], cloth, arm, "chest")
     loft(name + "_Waist", [(0.88, 0.18, 0.12), (0.98, 0.20, 0.12), (1.08, 0.20, 0.12)], accent, arm, "spine")
     sphere(name + "_Neck", (0, 0, 1.66), (0.075, 0.075, 0.13), skin, arm, "neck")
-    head = sphere(name + "_Face", (0, -0.005, 1.86), (0.205, 0.17, 0.255), skin, arm, "head", 40, 28)
+    head = anime_head_mesh(name + "_SculptedAnimeFace", skin, arm)
 
     # Face shape keys are exported as glTF morph targets.
     head.shape_key_add(name="Basis")
@@ -240,6 +283,11 @@ def build_character(name, palette):
                 if key_name in ("Viseme_O", "Viseme_A"):
                     block.data[idx].co.y -= 0.008
 
+    # Sculpted facial structure: cheek volume, chin transition and subtle nose/philtrum accents.
+    for side, label in ((1, "L"), (-1, "R")):
+        sphere(name + "_Cheek_" + label, (side * 0.112, -0.115, 1.785), (0.066, 0.035, 0.052), skin, arm, "head", 20, 14)
+        sphere(name + "_Nostril_" + label, (side * 0.014, -0.199, 1.810), (0.006, 0.004, 0.004), mouth_mat, arm, "head", 10, 8)
+    curve_line(name + "_Philtrum", [(0, -0.179, 1.805), (0, -0.181, 1.792)], 0.0025, skin, arm, "head")
     # Eyes, irises, pupils and brows sit on the forward (-Y) face plane.
     for side, label in ((1, "L"), (-1, "R")):
         eye_bone = "eye." + label

@@ -26,6 +26,10 @@ Outputs:
 
 No character mesh, texture, animation or model file is downloaded from the internet.
 
+## Original art direction
+
+See [`docs/characters/ORIGINAL_CHARACTER_DESIGN.md`](../../docs/characters/ORIGINAL_CHARACTER_DESIGN.md) for the distinct Mikasa and Eren visual bibles. The generator adds layered anime eyes and catchlights, strand geometry, tailored costume panels, and unique persona accessories. The Sketchfab embeds supplied by the owner are references only; their files are not used.
+
 ## Honest quality note
 
 These are **procedural stylized 3D prototypes**, not final hand-sculpted production characters. They are genuine 3D meshes with a skeleton, animation clips and facial morph targets, but require visual/art review, weight/rig validation, facial-shape refinement, and actual Android device testing before being treated as release-ready. Do not present a prototype as a finished hero character.

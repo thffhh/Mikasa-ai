@@ -44,11 +44,11 @@ def skinned(name,verts,faces,arm,bone,material):
     obj.parent=arm; mod=obj.modifiers.new("CompanionRig","ARMATURE"); mod.object=arm
     return obj
 
-def rings(name,profile,sides,arm,bone,material):
+def rings(name,profile,sides,arm,bone,material,x_center=0.0):
     verts=[]; faces=[]
     for z,rx,ry in profile:
         for i in range(sides):
-            a=math.tau*i/sides; verts.append((math.cos(a)*rx,math.sin(a)*ry,z))
+            a=math.tau*i/sides; verts.append((x_center+math.cos(a)*rx,math.sin(a)*ry,z))
     for r in range(len(profile)-1):
         for i in range(sides):
             a=r*sides+i; b=r*sides+(i+1)%sides; faces.append((a,b,b+sides,a+sides))
@@ -74,11 +74,11 @@ def outfit(name,palette,scarf_on=False):
     rings(name+"_WaistBelt",[(.91,.19,.126),(.96,.205,.13),(1.01,.205,.13)],32,arm,"spine",trim)
     # Two trouser legs are separate skinned pieces, avoiding a single tube through the crotch.
     for side,label in ((1,"L"),(-1,"R")):
-        rings(name+"_Trouser_"+label,[(.18,.070,.075),(.38,.075,.080),(.57,.078,.082),(.78,.09,.095),(.94,.095,.10)],20,arm,"thigh."+label,pants)
+        rings(name+"_Trouser_"+label,[(.18,.070,.075),(.38,.075,.080),(.57,.078,.082),(.78,.09,.095),(.94,.095,.10)],20,arm,"thigh."+label,pants,side*.14)
         limb(name+"_Sleeve_"+label,(side*.22,0,1.50),(side*.39,0,1.27),.079,arm,"upper_arm."+label,jacket)
         limb(name+"_Cuff_"+label,(side*.40,0,1.25),(side*.46,-.01,.99),.056,arm,"forearm."+label,trim)
         limb(name+"_Boot_"+label,(side*.14,-.02,.20),(side*.14,-.13,.08),.078,arm,"foot."+label,leather)
-        rings(name+"_KneeGuard_"+label,[(.48,.072,.075),(.56,.076,.078)],20,arm,"shin."+label,trim)
+        rings(name+"_KneeGuard_"+label,[(.48,.072,.075),(.56,.076,.078)],20,arm,"shin."+label,trim,side*.14)
     if scarf_on:
         rings(name+"_Scarf",[(1.56,.105,.10),(1.61,.145,.12),(1.67,.12,.105)],32,arm,"chest",scarf)
         limb(name+"_ScarfTail",(.10,.08,1.62),(.24,.26,1.35),.035,arm,"chest",scarf)

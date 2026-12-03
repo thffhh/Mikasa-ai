@@ -189,7 +189,7 @@ fun GlassCard(
 }
 
 @Composable
-fun CompanionAvatarStage(
+fun CompanionEnergyStage(
     companion: CharacterProfile,
     emotion: CompanionEmotion,
     isSpeaking: Boolean,

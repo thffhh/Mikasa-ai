@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
 import android.graphics.Color as AndroidColor
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -262,7 +265,19 @@ private fun FullscreenGlbViewport(
     onWebViewReady: (WebView?) -> Unit
 ) {
     val context = LocalContext.current
-    val url = safeGlbUrl(character.avatarModelUrl)
+    val bundledModelUrl = remember(context, character.id) {
+        val assetExists = runCatching {
+            context.assets.open("characters/${character.id}.glb").use { }
+            true
+        }.getOrDefault(false)
+        if (assetExists) "https://appassets.androidplatform.net/assets/characters/${character.id}.glb" else null
+    }
+    val url = safeGlbUrl(character.avatarModelUrl) ?: bundledModelUrl
+    val assetLoader = remember(context) {
+        WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+            .build()
+    }
     if (url == null) {
         SideEffect { onWebViewReady(null) }
         Box(modifier = modifier.background(Color(0xFF08090F)), contentAlignment = Alignment.Center) {
@@ -305,7 +320,12 @@ private fun FullscreenGlbViewport(
                     settings.setSupportMultipleWindows(false)
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     if (android.os.Build.VERSION.SDK_INT >= 26) settings.safeBrowsingEnabled = true
-                    webViewClient = WebViewClient()
+                    webViewClient = object : WebViewClientCompat() {
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+                    }
                     loadDataWithBaseURL(
                         "https://appassets.androidplatform.net/",
                         characterViewerHtml(url),

@@ -42,28 +42,33 @@ fun EnergyCircle(
         emotion == CompanionEmotion.EXCITED -> Color(0xFFFFB454)
         else -> accent
     }
-    val transition = rememberInfiniteTransition(label = "energyCircle")
-    val pulse by transition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isSpeaking) 650 else 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "energyPulse"
-    )
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isListening) 2400 else 6500, easing = androidx.compose.animation.core.LinearEasing)
-        ),
-        label = "energyRotation"
-    )
+    val pulse = if (animate) {
+        val transition = rememberInfiniteTransition(label = "energyCircle")
+        transition.animateFloat(
+            initialValue = 0.88f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(if (isSpeaking) 650 else 1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "energyPulse"
+        ).value
+    } else 1f
+    val rotation = if (animate) {
+        val transition = rememberInfiniteTransition(label = "energyRotation")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(if (isListening) 2400 else 6500, easing = androidx.compose.animation.core.LinearEasing)
+            ),
+            label = "energyRotationValue"
+        ).value
+    } else 0f
     Canvas(modifier = modifier.size(size).testTag("companion_energy_circle")) {
         val radius = min(this.size.width, this.size.height) / 2f
         val center = this.center
-        val scale = if (animate) pulse else 1f
+        val scale = pulse
         drawCircle(
             brush = Brush.radialGradient(
                 listOf(energy.copy(alpha = 0.34f), energy.copy(alpha = 0.10f), Color.Transparent),

@@ -23,7 +23,8 @@
 6. Bangla/Banglish/English conversation, text-to-speech, voice input, and explicit microphone controls.
 
 ### P1 — Everyday intelligence
-7. Consent-gated AI-to-AI messaging and audio-call invitations between signed-in users' Mikasa/Eren companions; both users opt in, recipients accept/decline, and blocking/rate limits are required before public rollout. Live audio requires a separate WebRTC implementation.\n8. Smart reminders with date/time and optional opt-in geofences.
+7. Consent-gated AI-to-AI messaging and audio-call invitations between signed-in users' Mikasa/Eren companions; both users opt in, recipients accept/decline, and blocking/rate limits are required before public rollout. Live audio requires a separate WebRTC implementation.
+8. Smart reminders with date/time and optional opt-in geofences.
 9. Notification intelligence: user-selected apps, summaries, priority filters, quiet hours.
 10. Daily briefing: tasks, reminders, opted-in calendar/weather, battery and device status.
 11. Goal-to-Action: turn a goal into milestones, tasks, and scheduled reminders.

@@ -76,10 +76,12 @@ fun AiCommunicationScreen() {
         }
 
         val newCall = incomingCalls.firstOrNull {
-            it.status == "PENDING" && it.id !in announcedRequestIds
+            it.status == "PENDING" && it.id !in announcedRequestIds &&
+                (System.currentTimeMillis() - (it.createdAt?.toDate()?.time ?: 0L)) in 0..120_000L
         }
         val newMessage = incomingMessages.firstOrNull {
-            it.status == "PENDING" && it.id !in announcedRequestIds
+            it.status == "PENDING" && it.id !in announcedRequestIds &&
+                (System.currentTimeMillis() - (it.createdAt?.toDate()?.time ?: 0L)) in 0..120_000L
         }
         val announcement = when {
             newCall != null -> {

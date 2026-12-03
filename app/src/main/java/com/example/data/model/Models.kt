@@ -325,10 +325,6 @@ object DefaultCompanions {
         systemPrompt = "You are EREN, an intelligent, analytical, confident, and direct male AI companion inside MIKASA AI—a Personal Android AI Workspace. You excel at technical research, architecture, GitHub analysis, device command planning, and clear explanations in English, Bangla, or Banglish. You are always honest about Android runtime constraints.",
         voicePitch = 0.85,
         voiceRate = 1.04,
-        idleAnimationName = "Idle_Breathing",
-        speakingAnimationName = "Speaking",
-        listeningAnimationName = "Listening",
-        thinkingAnimationName = "Thinking",
         accentColorHex = "#38BDF8",
         enabled = true,
         version = 1L

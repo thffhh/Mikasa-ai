@@ -33,3 +33,7 @@ Current generated outfits use lightweight skinned deformation. Full cloth simula
 - Character animations deform clothing with the same skeleton.
 - Outfit switching removes prior meshes and disposes resources.
 - Import rejects missing bones, external resource URIs and files above 20 MB.
+
+
+## CI artifact note
+The GitHub Actions Blender pipeline generates the original companion and wardrobe GLBs from the checked-in authoring scripts, validates the GLB structure, and commits the generated files back to the feature branch. The structural validator confirms the expected bone names and skinned-mesh structure; it does not certify visual garment fit or device performance.

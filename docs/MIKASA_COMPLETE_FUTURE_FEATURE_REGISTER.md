@@ -1,8 +1,8 @@
 # Mikasa AI — Complete Future Feature Register
 
-Status: product scope and roadmap, not a claim that every feature is implemented. Existing features and previously proposed ideas are retained. Delivery requires implementation, permissions, tests, and device validation.
+Status: product scope and roadmap, not a claim that every feature is implemented. Existing ideas are retained, but the 3D character/animation items are deferred by the avatar-first decision. The active companion uses a static circular 2D portrait. See `docs/AVATAR_FIRST_FUTURE_ROADMAP.md` for the current delivery priorities.
 
-## Companion and character intelligence
+## Companion and character intelligence (3D/animation items deferred; 2D avatar only in active release)
 1. Attention System — eye gaze, head follow, listening focus, attention return, interruption awareness, and optional opt-in camera gaze.
 2. Character Customization — original 3D outfits, hairstyles, accessories, material palettes, expression style, voice, personality, and saved presets.
 3. Advanced Character Body Language — full-body gestures, hand movement, posture, nods, waves, natural transitions, and context-aware animation.
@@ -143,4 +143,4 @@ Status: product scope and roadmap, not a claim that every feature is implemented
 126. Capability Transparency — never show a feature as active unless its code, permissions, setup, and runtime checks confirm.
 
 ## Delivery rule
-All entries above remain in the product backlog. They are not all implemented today. Prioritize the original rigged 3D character pipeline, real facial controls, attention/body language, lip sync, and Android 11 performance validation before presenting the character experience as complete. Ship features in tested phases and keep setup-dependent modules visibly labeled.
+All entries above remain in the product backlog. They are not all implemented today. Do not prioritize 3D character production, animation, lip sync, facial rigs, or virtual wardrobe. Prioritize useful assistant capabilities according to `docs/AVATAR_FIRST_FUTURE_ROADMAP.md`. Ship features in tested phases and keep setup-dependent modules visibly labeled.

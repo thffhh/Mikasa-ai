@@ -443,7 +443,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionHeader("Admin Control Center", "Server-enforced RBAC · Remote Config & Character Studio")
+                SectionHeader("Admin Control Center", "Server-enforced RBAC · Remote Config & Companion Voice Profiles")
             }
 
             item {

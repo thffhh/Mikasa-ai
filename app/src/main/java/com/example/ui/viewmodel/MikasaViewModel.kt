@@ -31,6 +31,7 @@ import com.example.data.model.WorkspaceApp
 import com.example.data.model.WorkspaceWindow
 import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
+import com.example.device.ScreenContextStore
 import com.example.device.VoiceEngine
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -360,10 +361,31 @@ class MikasaViewModel(
                     telemetry.freeStorageGb, telemetry.totalStorageGb, telemetry.availableRamMb, telemetry.totalRamMb
                 )
 
-                val augmentedPrompt = if (toolSummaryNote != null) {
-                    "$trimmed\n\n[MIKASA Execution Context: $toolSummaryNote]"
+                // Attach captured screen text only when the user explicitly asks about the
+                // current screen. The accessibility service keeps this snapshot in memory only.
+                val screenSnapshot = ScreenContextStore.snapshot.value
+                val lowerPrompt = trimmed.lowercase()
+                val asksAboutScreen = listOf(
+                    "screen", "screenshot", "this page", "what is on", "what's on",
+                    "read this", "what does this say", "eta ki", "eita ki",
+                    "ki dekhacche", "ki lekha", "porhe bolo", "dekhe bolo"
+                ).any { lowerPrompt.contains(it) }
+                val screenContextNote = if (
+                    asksAboutScreen &&
+                    screenSnapshot.connected &&
+                    screenSnapshot.text.isNotBlank() &&
+                    System.currentTimeMillis() - screenSnapshot.updatedAt <= 60_000L
+                ) {
+                    "\n\n[User-requested visible screen context from ${screenSnapshot.packageName}]\n" +
+                        screenSnapshot.text.take(3500)
                 } else {
-                    trimmed
+                    ""
+                }
+
+                val augmentedPrompt = buildString {
+                    append(trimmed)
+                    if (toolSummaryNote != null) append("\n\n[MIKASA Execution Context: $toolSummaryNote]")
+                    append(screenContextNote)
                 }
 
                 var finalReply = ""

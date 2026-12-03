@@ -216,6 +216,38 @@ class AiCommunicationRepository(
                 ).await()
         }
 
+    suspend fun respondToLatestPendingMessage(accept: Boolean): Result<Boolean> = execute {
+        val uid = currentUid()
+        val snapshot = db.collection("ai_messages").whereEqualTo("toUid", uid).get().await()
+        val latest = snapshot.documents
+            .filter { it.getString("status") == "PENDING" }
+            .maxByOrNull { it.getTimestamp("createdAt")?.seconds ?: 0L }
+            ?: return@execute false
+        latest.reference.update(
+            mapOf(
+                "status" to if (accept) "ACCEPTED" else "DECLINED",
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        true
+    }
+
+    suspend fun respondToLatestPendingCall(accept: Boolean): Result<Boolean> = execute {
+        val uid = currentUid()
+        val snapshot = db.collection("ai_calls").whereEqualTo("toUid", uid).get().await()
+        val latest = snapshot.documents
+            .filter { it.getString("status") == "PENDING" }
+            .maxByOrNull { it.getTimestamp("createdAt")?.seconds ?: 0L }
+            ?: return@execute false
+        latest.reference.update(
+            mapOf(
+                "status" to if (accept) "ACCEPTED" else "DECLINED",
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        true
+    }
+
     suspend fun cancelCall(callId: String): Result<Unit> = execute {
         require(callId.isNotBlank())
         db.collection("ai_calls").document(callId)

@@ -8,7 +8,7 @@ This document is the single product scope for the next implementation phases. It
 
 ## Product vision
 
-Mikasa is a private, on-device-first personal AI companion and phone assistant. Eren is the second companion persona. The app combines conversational AI, user-authorized Android integrations, multi-step task execution, real 3D characters, media, personal knowledge, routines, and optional smart-device integrations.
+Mikasa is a private, on-device-first personal AI companion and phone assistant. Eren is the second companion persona. The app combines conversational AI, user-authorized Android integrations, multi-step task execution, an abstract energy-circle companion visual, media, personal knowledge, routines, and optional smart-device integrations.
 
 Core principles:
 - The user remains in control. Ask before sending messages, placing calls, deleting files, making purchases, sharing location, changing security settings, or performing irreversible actions.
@@ -22,7 +22,7 @@ Core principles:
 ## Experience and navigation
 
 Main destinations:
-1. Home / Companion — lightweight Mikasa or Eren energy circle (2D image, circular crop), conversation, quick actions, and status.
+1. Home / Companion — abstract Mikasa or Eren energy circle (no portrait/avatar), conversation, quick actions, and status.
 2. Chat & Live Voice — text, push-to-talk, turn-based voice, optional hands-free mode.
 3. Phone Center — notification summaries, approved device actions, app shortcuts, screen understanding.
 4. Agent Tasks — task plans, steps, approval queue, progress, history, cancel/pause.
@@ -40,13 +40,13 @@ Main destinations:
 - Mikasa: female-presenting companion persona with configurable personality, language, voice, appearance, and behavior.
 - Eren: male-presenting companion persona with independent profile and settings.
 - Allow more characters through Character Studio without app updates where the profile schema supports it.
-- Each profile has name, description, personality, system prompt, avatar, 3D model, voice configuration, animation map, color/theme, enabled state, and content/license metadata.
+- Each profile has name, gender identity, description, personality, system prompt, voice configuration, energy color/theme, enabled state, and optional voice sample reference.
 - Keep memories separated by profile unless the user explicitly shares them.
 - Switching companions must not silently share private chat history or voice settings.
 
 ## Real 3D character requirements
 
-Do not ship a static image pretending to be a 3D character. This entire 3D pipeline is deferred. Do not load GLB models, run a 3D renderer, play character animations, or expose animation/facial-rig controls in the active app. Use the existing energy-circle visual assets with a circular crop; if an image is missing, show a neutral circular initials fallback. A static 2D avatar is intentional and must not be described as 3D.
+Do not ship a static image pretending to be a 3D character. This entire 3D pipeline is deferred. Do not load GLB models, run a 3D renderer, play character animations, or expose animation/facial-rig controls in the active app. Use an abstract vector-drawn energy circle only. Never fall back to a portrait, avatar image, initials, 3D viewer, or model placeholder. Energy circle is intentionally not a character rendering.
 
 Supported asset formats:
 - GLB/glTF 2.0 as the preferred runtime format.
@@ -97,7 +97,7 @@ Production pipeline:
 9. Test on the actual Infinix Hot 11S / Android 11 baseline. Provide quality tiers and fallback only when the device cannot sustain the full scene.
 
 Original asset acceptance gates:
-- Current release acceptance: the companion is a energy circle, not a 3D model. Avoid a model viewer, animated scene, placeholder 3D box, or decorative orbital animation.
+- Current release acceptance: the companion is an abstract energy circle only; no avatar or portrait. Avoid a model viewer, animated scene, placeholder 3D box, or decorative orbital animation.
 - A model is not "animated" unless its skeleton or morph targets visibly animate in the running app.
 - Facial emotion and lip sync require real facial morph targets/rig controls; audio amplitude mouth flapping is only a fallback and must be labeled approximate.
 - Attention tracking must use real eye/head rig controls. Camera-based user gaze tracking is optional and off by default; normal attention behavior must work without camera access.
@@ -299,7 +299,7 @@ Optional modules, each with a permission explainer and switch:
 - Reliable chat, push-to-talk, TTS selection, interruption, lifecycle cleanup, Bangla/English.
 - Test offline, missing voice, denied permission, app background/foreground.
 
-### Phase 3 — Real 3D character runtime
+### Deferred historical scope — Real 3D character runtime (not part of the active product)
 - Select licensed rigged GLB/VRM model; validate skeleton, clips, blendshapes, size and license.
 - Integrate a runtime that supports skeletal animation and morph targets.
 - Add idle/listening/thinking/talking/emotion transitions and performance fallback.

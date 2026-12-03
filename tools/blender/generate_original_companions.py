@@ -329,7 +329,11 @@ def build_character(name, palette):
     ])
 
     # Set render and export configuration.
-    bpy.context.scene.render.engine = "BLENDER_EEVEE_NEXT"
+    engine_ids = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+    if "BLENDER_EEVEE_NEXT" in engine_ids:
+        bpy.context.scene.render.engine = "BLENDER_EEVEE_NEXT"
+    elif "BLENDER_EEVEE" in engine_ids:
+        bpy.context.scene.render.engine = "BLENDER_EEVEE"
     bpy.context.scene.render.resolution_x = 512
     bpy.context.scene.render.resolution_y = 768
     bpy.context.scene.render.resolution_percentage = 100

@@ -108,7 +108,8 @@ class VoiceEngine(context: Context) {
         languageTag: String = "en-US",
         pitch: Float = 1.0f,
         rate: Float = 1.0f,
-        voiceName: String = ""
+        voiceName: String = "",
+        gender: String = ""
     ) {
         if (text.isBlank()) return
         val engine = tts
@@ -126,13 +127,29 @@ class VoiceEngine(context: Context) {
             }
             engine.setPitch(pitch.coerceIn(0.5f, 2.0f))
             engine.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
-            if (voiceName.isNotBlank()) {
-                val selectedVoice = engine.voices?.firstOrNull { it.name == voiceName }
-                if (selectedVoice != null) {
-                    engine.voice = selectedVoice
-                } else {
-                    _status.value = _status.value.copy(error = "Selected TTS voice is not installed. Using the device default voice.")
-                }
+            val voices = engine.voices.orEmpty()
+            val selectedVoice = if (voiceName.isNotBlank()) {
+                voices.firstOrNull { it.name == voiceName }
+            } else {
+                val wantedGender = gender.lowercase(Locale.ROOT)
+                voices.asSequence()
+                    .filter { it.locale.language.equals(locale.language, ignoreCase = true) }
+                    .sortedByDescending { it.quality }
+                    .firstOrNull { voice ->
+                        val voiceLabel = voice.name.lowercase(Locale.ROOT)
+                        when (wantedGender) {
+                            "female" -> voiceLabel.contains("female") || voiceLabel.contains("woman") || voiceLabel.contains("fem")
+                            "male" -> !voiceLabel.contains("female") && (
+                                voiceLabel.contains("male") || voiceLabel.contains("man") || voiceLabel.contains("masc")
+                            )
+                            else -> false
+                        }
+                    }
+            }
+            if (selectedVoice != null) {
+                engine.voice = selectedVoice
+            } else if (voiceName.isNotBlank()) {
+                _status.value = _status.value.copy(error = "Selected TTS voice is not installed. Using the device default voice.")
             }
             val utteranceText = text.take(3500)
             val utteranceId = "mikasa_${System.currentTimeMillis()}"

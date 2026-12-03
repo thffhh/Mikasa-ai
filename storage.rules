@@ -7,7 +7,7 @@ service firebase.storage {
 
     function isAdmin() {
       return isSignedIn() && (
-        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) ||
+        firestore.exists(/databases/ai-studio-android-mikasaai-b6f815ca-b687-4a4a-9d17-7cc3cab8136b/documents/admins/$(request.auth.uid)) ||
         (request.auth.token.email_verified == true &&
          request.auth.token.email == 'devineitachi6@gmail.com')
       );

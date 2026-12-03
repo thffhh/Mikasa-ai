@@ -143,13 +143,15 @@ Status: mixed implementation and roadmap register; individual features must be c
 126. Capability Transparency — never show a feature as active unless its code, permissions, setup, and runtime checks confirm.
 
 ## Delivery rule
-All entries above remain in the product backlog. They are not all implemented today. Do not prioritize 3D character production, animation, lip sync, facial rigs, or virtual wardrobe. Prioritize useful assistant capabilities according to `docs/AVATAR_FIRST_FUTURE_ROADMAP.md`. Ship features in tested phases and keep setup-dependent modules visibly labeled.
+All entries above remain in the product backlog. They are not all implemented today. Do not prioritize 3D character production, animation, lip sync, facial rigs, or virtual wardrobe. Prioritize useful assistant capabilities according to `docs/ENERGY_CIRCLE_FUTURE_ROADMAP.md`. Ship features in tested phases and keep setup-dependent modules visibly labeled.
 
 
-## AI-to-AI communication (new active scope)
-- Consent-gated AI-to-AI text messages between two signed-in accounts.
-- Consent-gated audio-call invitations, with recipient accept/decline and sender cancellation.
-- Separate Mikasa/Eren identity selection at both ends.
-- Inbox and sent-items views, delivery/read/acceptance status, push notifications, contact invitations, block/report, and abuse throttling.
-- Live audio calls require a separately implemented WebRTC media/signaling stack; an accepted invitation is not itself a live call.
-- See `docs/AI_TO_AI_COMMUNICATION.md`. Initial repository transport and Firestore rules are implemented in the communication branch; UI, deployment, and live media remain incomplete.
+## AI-to-AI communication (narrow active scope)
+- One user asks their own Mikasa/Eren to send a message or request an audio call to another known signed-in user.
+- The recipient's AI announces the incoming request and asks the owner to accept or reject it.
+- Message sending requires owner approval; replies are AI-drafted but remain owner-approved before sending.
+- Both accounts opt in. Sender can cancel a pending call request.
+- Voice commands cover sending a direct request and accepting/rejecting the latest incoming request.
+- No social feed, public directory, profile discovery, posts, likes, groups, or public social graph.
+- Live audio, WebRTC signaling, push announcements, wake word, and speaker/mute/hold/resume/end controls remain future implementation work.
+- See `docs/AI_TO_AI_COMMUNICATION.md` for exact status and release gates.

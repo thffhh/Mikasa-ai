@@ -183,6 +183,10 @@ service cloud.firestore {
              (!('avatarImageUrl' in data) || (data.avatarImageUrl is string && data.avatarImageUrl.size() <= 500 && (data.avatarImageUrl == '' || data.avatarImageUrl.matches('^https://.+')))) &&
              (!('avatarModelUrl' in data) || (data.avatarModelUrl is string && data.avatarModelUrl.size() <= 500 && (data.avatarModelUrl == '' || data.avatarModelUrl.matches('^https://.+')))) &&
              (!('voiceAssetUrl' in data) || (data.voiceAssetUrl is string && data.voiceAssetUrl.size() <= 500 && (data.voiceAssetUrl == '' || data.voiceAssetUrl.matches('^https://.+')))) &&
+             (!('idleAnimationName' in data) || (data.idleAnimationName is string && data.idleAnimationName.size() <= 120)) &&
+             (!('speakingAnimationName' in data) || (data.speakingAnimationName is string && data.speakingAnimationName.size() <= 120)) &&
+             (!('listeningAnimationName' in data) || (data.listeningAnimationName is string && data.listeningAnimationName.size() <= 120)) &&
+             (!('thinkingAnimationName' in data) || (data.thinkingAnimationName is string && data.thinkingAnimationName.size() <= 120)) &&
              data.accentColorHex is string && data.accentColorHex.size() >= 4 && data.accentColorHex.size() <= 16 &&
              data.enabled is bool &&
              data.version is int && data.version >= 1 &&
@@ -381,13 +385,13 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow get: if isValidId(characterId) && isSignedIn();
       allow create: if isValidId(characterId) && isAdmin() &&
-                       incoming().keys().hasAll(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'idleAnimationName', 'speakingAnimationName', 'listeningAnimationName', 'thinkingAnimationName', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'idleAnimationName', 'speakingAnimationName', 'listeningAnimationName', 'thinkingAnimationName', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
                        isValidCharacter(incoming());
       allow update: if isValidId(characterId) && isAdmin() &&
                        isValidCharacter(incoming()) &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'accentColorHex', 'enabled', 'version', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'idleAnimationName', 'speakingAnimationName', 'listeningAnimationName', 'thinkingAnimationName', 'accentColorHex', 'enabled', 'version', 'updatedAt']);
       allow delete: if isValidId(characterId) && isAdmin();
     }
 

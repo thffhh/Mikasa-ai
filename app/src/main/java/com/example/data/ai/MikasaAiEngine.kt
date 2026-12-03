@@ -65,7 +65,9 @@ class MikasaAiEngine {
                         "draft_sms",
                         "create_task",
                         "youtube_search",
-                        "github_research"
+                        "github_research",
+                        "tap_screen_control",
+                        "type_screen_text"
                     ),
                     description = "Tool to execute inside MIKASA AI"
                 ),

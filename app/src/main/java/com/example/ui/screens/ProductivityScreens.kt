@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.MediaUtils
 import com.example.core.UiState
 import com.example.device.AppDiscoveryEngine
+import com.example.device.ScreenContextStore
 import kotlinx.coroutines.launch
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.EmptyStateCard
@@ -90,6 +91,7 @@ import com.example.ui.viewmodel.MikasaViewModel
 fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
     val context = LocalContext.current
     val telemetry by viewModel.deviceTelemetry.collectAsStateWithLifecycle()
+    val screenSnapshot by ScreenContextStore.snapshot.collectAsStateWithLifecycle()
     val logsState by viewModel.actionLogs.collectAsStateWithLifecycle()
     val logs = (logsState as? UiState.Success)?.data.orEmpty()
 
@@ -157,6 +159,48 @@ fun PhoneAssistantScreen(viewModel: MikasaViewModel) {
                             Text("OS Settings", color = TextPrimary)
                         }
                     }
+                }
+            }
+
+            item {
+                GlassCard(accentColor = if (screenSnapshot.connected) NeonEmerald else ElectricCyan) {
+                    Text("MIKASA SCREEN READER", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        if (screenSnapshot.connected) "Connected · opt-in accessibility is active"
+                        else "Not connected · enable the service to read visible text from other apps",
+                        color = if (screenSnapshot.connected) NeonEmerald else TextSecondary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            if (!AppDiscoveryEngine.openSystemSettings(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)) {
+                                viewModel.reportBanner("Unable to open Accessibility Settings.")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Open Accessibility Settings") }
+                    Text(
+                        screenSnapshot.packageName.ifBlank { "No external app captured yet" },
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        screenSnapshot.text.ifBlank { "After enabling the service, open another app. Visible non-password text will appear here." },
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { ScreenContextStore.goBack() }, enabled = screenSnapshot.connected, modifier = Modifier.weight(1f)) { Text("Back") }
+                        OutlinedButton(onClick = { ScreenContextStore.scrollBackward() }, enabled = screenSnapshot.connected, modifier = Modifier.weight(1f)) { Text("Up") }
+                        OutlinedButton(onClick = { ScreenContextStore.scrollForward() }, enabled = screenSnapshot.connected, modifier = Modifier.weight(1f)) { Text("Down") }
+                    }
+                    Text(
+                        "Screen text stays temporarily in app memory. Password fields are skipped; this feature does not capture screenshots or record audio.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 

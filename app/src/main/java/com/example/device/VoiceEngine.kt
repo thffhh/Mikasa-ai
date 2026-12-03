@@ -28,13 +28,24 @@ data class VoiceStatus(
     val error: String? = null
 )
 
+data class TtsSpeechProgress(
+    val sequence: Long = 0L,
+    val viseme: String = "REST",
+    val spokenRange: String = ""
+)
+
 class VoiceEngine(context: Context) {
     private val appContext = context.applicationContext
     private val _status = MutableStateFlow(VoiceStatus())
     val status: StateFlow<VoiceStatus> = _status.asStateFlow()
     private val _availableVoices = MutableStateFlow<List<TtsVoiceOption>>(emptyList())
     val availableVoices: StateFlow<List<TtsVoiceOption>> = _availableVoices.asStateFlow()
+    private val _speechProgress = MutableStateFlow(TtsSpeechProgress())
+    val speechProgress: StateFlow<TtsSpeechProgress> = _speechProgress.asStateFlow()
 
+    @Volatile private var activeSpeechText: String = ""
+    @Volatile private var activeUtteranceId: String = ""
+    private var speechSequence = 0L
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var recognitionGeneration = 0L
@@ -48,16 +59,30 @@ class VoiceEngine(context: Context) {
                         refreshAvailableVoices(tts)
                         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                             override fun onStart(utteranceId: String?) {
+                                if (utteranceId != activeUtteranceId) return
                                 _status.value = _status.value.copy(speaking = true, error = null)
+                                publishSpeechProgress("REST", "")
+                            }
+
+                            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                                if (utteranceId != activeUtteranceId) return
+                                val safeStart = start.coerceIn(0, activeSpeechText.length)
+                                val safeEnd = end.coerceIn(safeStart, activeSpeechText.length)
+                                val spokenRange = activeSpeechText.substring(safeStart, safeEnd)
+                                publishSpeechProgress(visemeFor(spokenRange), spokenRange)
                             }
 
                             override fun onDone(utteranceId: String?) {
+                                if (utteranceId != activeUtteranceId) return
                                 _status.value = _status.value.copy(speaking = false)
+                                publishSpeechProgress("REST", "")
                             }
 
                             @Deprecated("Deprecated in Java")
                             override fun onError(utteranceId: String?) {
+                                if (utteranceId != activeUtteranceId) return
                                 _status.value = _status.value.copy(speaking = false)
+                                publishSpeechProgress("REST", "")
                             }
                         })
                     }
@@ -109,7 +134,12 @@ class VoiceEngine(context: Context) {
                     _status.value = _status.value.copy(error = "Selected TTS voice is not installed. Using the device default voice.")
                 }
             }
-            engine.speak(text.take(3500), TextToSpeech.QUEUE_FLUSH, null, "mikasa_${System.currentTimeMillis()}")
+            val utteranceText = text.take(3500)
+            val utteranceId = "mikasa_${System.currentTimeMillis()}"
+            activeSpeechText = utteranceText
+            activeUtteranceId = utteranceId
+            publishSpeechProgress("REST", "")
+            engine.speak(utteranceText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         } catch (e: Exception) {
             _status.value = _status.value.copy(
                 speaking = false,
@@ -120,7 +150,33 @@ class VoiceEngine(context: Context) {
 
     fun stopSpeaking() {
         runCatching { tts?.stop() }
+        activeSpeechText = ""
+        activeUtteranceId = ""
         _status.value = _status.value.copy(speaking = false)
+        publishSpeechProgress("REST", "")
+    }
+
+    private fun publishSpeechProgress(viseme: String, spokenRange: String) {
+        speechSequence += 1L
+        _speechProgress.value = TtsSpeechProgress(
+            sequence = speechSequence,
+            viseme = viseme,
+            spokenRange = spokenRange.take(80)
+        )
+    }
+
+    // Android TTS range callbacks provide text timing, not guaranteed phoneme timing.
+    // This maps the latest vowel in each range to a facial viseme as a clearly approximate fallback.
+    private fun visemeFor(range: String): String {
+        val normalized = range.lowercase(Locale.ROOT)
+        val vowel = normalized.lastOrNull { it in "aáàâআাঅঅোওউূoóôuúeéiíএেঈইিী" }
+            ?: return "REST"
+        return when (vowel) {
+            'a', 'á', 'à', 'â', 'আ', 'া', 'অ' -> "A"
+            'o', 'ó', 'ô', 'u', 'ú', 'ও', 'ো', 'উ', 'ূ' -> "O"
+            'e', 'é', 'i', 'í', 'এ', 'ে', 'ঈ', 'ই', 'ি', 'ী' -> "E"
+            else -> "REST"
+        }
     }
 
     private fun refreshAvailableVoices(engine: TextToSpeech?) {

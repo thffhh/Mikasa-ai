@@ -80,6 +80,66 @@ Asset sourcing:
 - Provide low-memory mode, texture/mesh budget checks, graceful context-loss recovery, and a 2D fallback.
 - Measure startup time, memory, frame pacing, thermal impact, and battery drain on Android 11 devices before enabling advanced rendering by default.
 
+
+## Original character production — no downloaded anime/game models
+
+The product target is two original, studio-created characters: Mikasa and Eren. Do not use scraped, ripped, downloaded fan models, or unlicensed anime/game assets as the shipped character models. Public tutorials and technical documentation may be consulted, but the actual character meshes, rigs, textures, materials, facial shapes, and animation clips must be authored for this project.
+
+Production pipeline:
+1. Create original character concept sheets and turnarounds for front/side/back, proportions, face, hair, clothing, color palette, and accessories. Avoid copying protected character designs or logos.
+2. Build the mesh in Blender using a documented project file; create clean topology, UVs, PBR materials, hair/clothing geometry, and LOD variants.
+3. Create a humanoid armature with named bones and a documented retargeting convention.
+4. Create facial shape keys/morph targets for blink, squint, brows, smile, frown, jaw open, and a complete viseme set (sil, PP, FF, TH, DD, kk, CH, SS, nn, RR, aa, E, ih, oh, ou or a compatible mapping).
+5. Author original animation actions: idle breathing, blink, eye/head look-at, listening, thinking, speaking, happy, sad, surprised, confused, wave, nod, sit, stand, walk, and sleep. Keep additive facial/body layers where possible.
+6. Export GLB/glTF 2.0 with embedded textures, animation clips, morph targets, and metadata. Validate in Blender and the Android runtime; retain editable .blend source in the private/owner-controlled asset workspace.
+7. Run automated asset checks for file signature, size, skeleton, clip names, morph targets, texture dimensions, polygon count, material count, and license/provenance metadata.
+8. Integrate the model into the Android 3D runtime. The final companion view must render a full 3D scene with a perspective camera, lighting, shadows where device budget allows, and a rigged animated character—not a rounded rectangle, card, static portrait, or image pretending to be 3D.
+9. Test on the actual Infinix Hot 11S / Android 11 baseline. Provide quality tiers and fallback only when the device cannot sustain the full scene.
+
+Original asset acceptance gates:
+- A model is not "real 3D" merely because a 2D image is placed on a plane or shown inside a box.
+- A model is not "animated" unless its skeleton or morph targets visibly animate in the running app.
+- Facial emotion and lip sync require real facial morph targets/rig controls; audio amplitude mouth flapping is only a fallback and must be labeled approximate.
+- Attention tracking must use real eye/head rig controls. Camera-based user gaze tracking is optional and off by default; normal attention behavior must work without camera access.
+- Character customization must update the rendered 3D model (materials, supported mesh variants, hair/outfit/accessory assets), not only update labels or profile metadata.
+- Never ship placeholder primitives as the final Mikasa/Eren characters. If original production assets are not ready, show an honest development state rather than claiming completion.
+- A model creator may use Blender scripts and procedural geometry as authoring aids, but final characters need art direction, rigging, materials, facial controls, and quality review.
+
+## Expanded character intelligence systems
+
+### Attention System
+- Eye gaze targets: user-facing camera direction, active UI element, speaking companion, and neutral idle gaze.
+- Natural gaze breaks, blinking, head follow, listening posture, and attention return after interruption.
+- Voice/name wake response, turn-taking cues, focus state, and "busy/do not interrupt" state.
+- Attention state is driven by conversation and UI events; no camera is required for baseline operation.
+- Optional camera-based gaze estimation requires explicit opt-in, visible camera state, on-device processing where feasible, and immediate disable.
+
+### Character Customization
+- Character-specific wardrobe, hairstyles, hair colors, eye colors, accessories, skin/material palettes, and environment themes.
+- Body proportions and rig-safe shape variants within authored limits.
+- Expression presets, gesture style, idle behavior, voice, language, personality, and animation intensity.
+- Preview before applying, save multiple outfits/presets, reset to defaults, and separate Mikasa/Eren profiles.
+- Customization packs must be original or appropriately licensed and pass asset validation.
+
+### Advanced Body Language
+- Full-body state machine for idle, listening, thinking, speaking, reacting, greeting, explaining, celebrating, apologizing, resting, and farewell.
+- Coordinated shoulders, torso, arms, hands, head, and eye motion; natural transition blending and interruption recovery.
+- Context-aware gestures (pointing at an explanation, open-palm welcome, nod for acknowledgement) with user-adjustable expressiveness.
+- Avoid repetitive loops; randomize within safe authored ranges and respect reduced-motion settings.
+
+### Facial Emotion Engine
+- Emotion inference from conversation intent and explicit user-selected mood, not from covert user surveillance.
+- Blendshape/morph target control for brows, eyelids, cheeks, jaw, and mouth.
+- Smooth emotion transitions, blink scheduling, gaze, asymmetric micro-expressions, and neutral reset.
+- Visemes take priority over conflicting mouth emotion shapes during speech; expression layers blend without breaking lip sync.
+- User controls intensity, animation frequency, and whether emotion reactions are enabled.
+
+### Real-time 3D and lip-sync acceptance
+- Rigged GLB/glTF model with real skeletal clips and facial morph targets.
+- TTS/ASR timing or phoneme/viseme events mapped to the model's face rig.
+- Calibrate Bangla and English viseme mapping; test latency, dropped frames, interruption, and TTS cancellation.
+- Keep renderer frame rate and texture quality adaptive for the target Android device.
+
 ## Voice and conversation
 
 - Text chat and push-to-talk must work without always-on microphone access.
@@ -297,3 +357,10 @@ Some items require owner-controlled action and cannot be invented or fetched fro
 - Consent and license rights for any custom voice or proprietary 3D character model.
 
 The app should still build and run useful local features without these items. Add setup diagnostics and clear optional setup screens; never block the entire app on a missing cloud key.
+
+
+## Implementation checkpoint — original 3D prototype
+
+The first original Mikasa and Eren procedural GLB prototypes are generated by the repository's Blender source and bundled under `app/src/main/assets/characters/`. The CI structural validator checks for a glTF skin, weighted mesh primitives, independent head/eye bones, facial morph targets, and the authored animation set. The first validated prototypes each contain one skin, 44 mesh primitives, eight facial morph targets, and eleven animation clips.
+
+The Android Character Studio uses a full-scene Three.js renderer for skeletal clips, eye-bone gaze, facial expression morphs, material palette changes, and viseme controls. Android TTS range callbacks can drive approximate visemes; exact phoneme-timed lip sync still requires provider phoneme/viseme timing. These procedural models are original stylized prototypes and still require visual polish and real Android 11 device validation before release.

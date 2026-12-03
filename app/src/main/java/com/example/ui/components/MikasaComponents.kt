@@ -1,8 +1,11 @@
 package com.example.ui.components
 
 import android.os.Build
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
 import org.json.JSONObject
 
 import androidx.compose.animation.animateColorAsState
@@ -64,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -223,6 +227,12 @@ private fun CompanionModelViewer(
     animationName: String,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val assetLoader = remember(context) {
+        WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+            .build()
+    }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     DisposableEffect(Unit) {
@@ -258,11 +268,16 @@ private fun CompanionModelViewer(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         settings.safeBrowsingEnabled = true
                     }
-                    webViewClient = WebViewClient()
+                    webViewClient = object : WebViewClientCompat() {
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+                    }
                     tag = "$safeModelUrl|$modelName"
                     setTag(android.R.id.content, animationName)
                     loadDataWithBaseURL(
-                        "https://modelviewer.dev/",
+                        "https://appassets.androidplatform.net/",
                         buildModelViewerHtml(safeModelUrl, modelName, animationName),
                         "text/html",
                         "UTF-8",
@@ -277,7 +292,7 @@ private fun CompanionModelViewer(
                     view.tag = modelKey
                     view.setTag(android.R.id.content, animationName)
                     view.loadDataWithBaseURL(
-                        "https://modelviewer.dev/",
+                        "https://appassets.androidplatform.net/",
                         buildModelViewerHtml(safeModelUrl, modelName, animationName),
                         "text/html",
                         "UTF-8",
@@ -306,7 +321,16 @@ fun CompanionAvatarStage(
     onSwitchCompanion: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isEren = companion.id.equals("eren", ignoreCase = true)
+    val bundledModelUrl = remember(context, companion.id) {
+        runCatching {
+            context.assets.open("characters/${companion.id}.glb").use { }
+            "https://appassets.androidplatform.net/assets/characters/${companion.id}.glb"
+        }.getOrNull()
+    }
+    val stageModelUrl = companion.avatarModelUrl.takeIf { it.startsWith("https://", ignoreCase = true) }
+        ?: bundledModelUrl
     val activeAnimationName = when {
         isSpeaking -> companion.speakingAnimationName.ifBlank { companion.idleAnimationName }
         isListening -> companion.listeningAnimationName.ifBlank { companion.idleAnimationName }
@@ -423,32 +447,21 @@ fun CompanionAvatarStage(
             }
 
             Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(CircleShape)
-                    .border(2.5.dp, baseAccent, CircleShape)
+                modifier = Modifier.size(size),
+                contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(
-                        id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                    ),
-                    contentDescription = "${companion.name} avatar fallback",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (companion.avatarModelUrl.startsWith("https://", ignoreCase = true)) {
+                if (stageModelUrl != null) {
                     CompanionModelViewer(
-                        modelUrl = companion.avatarModelUrl,
+                        modelUrl = stageModelUrl,
                         modelName = companion.name,
                         animationName = activeAnimationName,
                         modifier = Modifier.fillMaxSize()
                     )
-                } else if (companion.avatarImageUrl.startsWith("https://", ignoreCase = true)) {
-                    AsyncImage(
-                        model = companion.avatarImageUrl,
-                        contentDescription = "${companion.name} avatar portrait",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                } else {
+                    Text(
+                        text = "3D model pending",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }

@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import android.net.Uri
 import com.example.R
 import com.example.core.OperationType
 import com.example.core.handleFirestoreError
@@ -27,6 +28,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -38,7 +41,8 @@ import kotlinx.coroutines.tasks.await
 
 class WorkspaceRepository(
     private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth = Firebase.auth,
+    private val storage: FirebaseStorage = FirebaseStorage.getInstance()
 ) {
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -854,6 +858,51 @@ class WorkspaceRepository(
         }
     }
 
+    suspend fun uploadCharacterAsset(
+        characterId: String,
+        assetType: String,
+        uri: Uri,
+        contentType: String
+    ): Result<String> {
+        val path = "characters/$characterId/$assetType"
+        return try {
+            requireUserId()
+            require(characterId.matches(Regex("^[a-zA-Z0-9_-]{1,64}$"))) { "Invalid companion ID." }
+            val normalizedType = when (assetType) {
+                "avatar" -> {
+                    require(contentType.startsWith("image/")) { "Choose an image file for the avatar." }
+                    assetType
+                }
+                "model" -> {
+                    require(contentType == "model/gltf-binary" || contentType == "application/octet-stream") {
+                        "Choose a GLB 3D model file."
+                    }
+                    assetType
+                }
+                "voice" -> {
+                    require(contentType.startsWith("audio/")) { "Choose an audio file for the voice sample." }
+                    assetType
+                }
+                else -> throw IllegalArgumentException("Unsupported companion asset type.")
+            }
+            val safeContentType = when {
+                normalizedType == "model" -> "model/gltf-binary"
+                else -> contentType.take(120)
+            }
+            val metadata = StorageMetadata.Builder()
+                .setContentType(safeContentType)
+                .build()
+            val ref = storage.reference.child("characters/$characterId/$normalizedType")
+            ref.putFile(uri, metadata).await()
+            Result.success(ref.downloadUrl.await().toString())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun saveCharacterProfile(character: CharacterProfile): Result<Unit> {
         val docId = character.id.ifBlank { character.name.lowercase().replace(Regex("[^a-z0-9_]"), "_") }.take(64)
         val path = "characters/$docId"
@@ -875,6 +924,7 @@ class WorkspaceRepository(
                         "voiceLanguageTag" to character.voiceLanguageTag.take(20),
                         "avatarImageUrl" to character.avatarImageUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
                         "avatarModelUrl" to character.avatarModelUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
+                        "voiceAssetUrl" to character.voiceAssetUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
                         "accentColorHex" to character.accentColorHex.take(16),
                         "enabled" to character.enabled,
                         "version" to (character.version + 1L),
@@ -895,6 +945,7 @@ class WorkspaceRepository(
                         "voiceLanguageTag" to character.voiceLanguageTag.take(20),
                         "avatarImageUrl" to character.avatarImageUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
                         "avatarModelUrl" to character.avatarModelUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
+                        "voiceAssetUrl" to character.voiceAssetUrl.take(500).takeIf { it.startsWith("https://", true) }.orEmpty(),
                         "accentColorHex" to character.accentColorHex.take(16),
                         "enabled" to character.enabled,
                         "version" to 1L,

@@ -23,13 +23,13 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
 
       - name: Generate original rigged companion prototypes
         run: |
           mkdir -p build/characters
-          blender --background --python tools/blender/generate_original_companions.py -- --output-dir build/characters
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/blender/generate_original_companions.py -- --output-dir build/characters
           test -s build/characters/mikasa.glb
           test -s build/characters/eren.glb
           ls -lh build/characters/*.glb

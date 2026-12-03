@@ -326,15 +326,13 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Image(
-                                        painter = painterResource(
-                                            id = if (activeCompanionId == "eren") R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                                        ),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clip(CircleShape)
+                                    com.example.ui.components.EnergyCircle(
+                                        companionId = activeCompanionId,
+                                        emotion = com.example.data.model.CompanionEmotion.NEUTRAL,
+                                        isSpeaking = false,
+                                        isListening = false,
+                                        size = 20.dp,
+                                        animate = false
                                     )
                                     Text(
                                         text = if (activeCompanionId == "eren") "Eren" else "Mikasa",

@@ -169,10 +169,10 @@ fun CharacterStudioScreen(
         ?: DefaultCompanions.mikasa
 
     val clips = listOfNotNull(
-        CharacterAnimationChoice("Idle", selected.idleAnimationName.takeIf { it.isNotBlank() }),
-        CharacterAnimationChoice("Listening", selected.listeningAnimationName.takeIf { it.isNotBlank() }),
-        CharacterAnimationChoice("Thinking", selected.thinkingAnimationName.takeIf { it.isNotBlank() }),
-        CharacterAnimationChoice("Speaking", selected.speakingAnimationName.takeIf { it.isNotBlank() })
+        selected.idleAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Idle", it) },
+        selected.listeningAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Listening", it) },
+        selected.thinkingAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Thinking", it) },
+        selected.speakingAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Speaking", it) }
     )
     var selectedClip by remember(selected.id, selected.version) {
         mutableStateOf(clips.firstOrNull()?.clip.orEmpty())

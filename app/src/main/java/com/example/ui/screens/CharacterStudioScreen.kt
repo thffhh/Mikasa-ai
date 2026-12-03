@@ -26,6 +26,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -355,6 +356,8 @@ fun CharacterStudioScreen(
         ?: characters.firstOrNull { it.enabled }
         ?: DefaultCompanions.mikasa
     var modelWebView by remember(selected.id) { mutableStateOf<WebView?>(null) }
+    val ttsStatus by viewModel.voiceEngine.status.collectAsStateWithLifecycle()
+    val speechProgress by viewModel.voiceEngine.speechProgress.collectAsStateWithLifecycle()
 
     val clips = listOfNotNull(
         selected.idleAnimationName.takeIf { it.isNotBlank() }?.let { CharacterAnimationChoice("Idle", it) },
@@ -372,6 +375,19 @@ fun CharacterStudioScreen(
     fun playClip(name: String) {
         selectedClip = name
         runJs("window.playClip && window.playClip(" + JSONObject.quote(name) + ");")
+    }
+
+    LaunchedEffect(ttsStatus.speaking, modelWebView, selected.id) {
+        val clip = if (ttsStatus.speaking) selected.speakingAnimationName else selected.idleAnimationName
+        if (clip.isNotBlank()) {
+            modelWebView?.evaluateJavascript("window.playClip && window.playClip(" + JSONObject.quote(clip) + ");", null)
+        }
+    }
+    LaunchedEffect(speechProgress.sequence, modelWebView) {
+        modelWebView?.evaluateJavascript(
+            "window.setViseme && window.setViseme(" + JSONObject.quote(speechProgress.viseme) + ");",
+            null
+        )
     }
 
     Column(
@@ -467,7 +483,7 @@ fun CharacterStudioScreen(
         }
 
         Text(
-            "Emotion, gaze and viseme controls require matching facial morph targets and eye bones in the GLB. Viseme buttons are rig tests; phoneme-timed automatic Bangla/English lip sync is a separate integration step.",
+            "TTS range callbacks can drive approximate Bangla/English visemes while Mikasa/Eren speaks. Exact phoneme timing depends on the installed TTS engine; the viseme buttons remain available for rig testing.",
             color = TextSecondary,
             style = MaterialTheme.typography.bodySmall
         )

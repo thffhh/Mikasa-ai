@@ -330,7 +330,23 @@ fun AiCommunicationScreen() {
         Text("Sent requests", style = MaterialTheme.typography.titleLarge)
         Text("Messages: ${sentMessages.size} · Call invitations: ${sentCalls.size}")
         sentMessages.take(10).forEach { Text("To ${it.toUid} · ${it.toCompanionId}: ${it.status}") }
-        sentCalls.take(10).forEach { Text("Call to ${it.toUid} · ${it.toCompanionId}: ${it.status}") }
+        sentCalls.take(10).forEach { call ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Call to ${call.toUid} · ${call.toCompanionId}: ${call.status}")
+                if (call.status == "PENDING") {
+                    Button(onClick = {
+                        scope.launch {
+                            repository.cancelCall(call.id)
+                                .onSuccess { status = "Call invitation cancelled." }
+                                .onFailure { status = it.localizedMessage ?: "Could not cancel call invitation." }
+                        }
+                    }) { Text("Cancel") }
+                }
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
         Text(

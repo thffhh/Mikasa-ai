@@ -1,0 +1,103 @@
+package com.example.device
+
+import android.accessibilityservice.AccessibilityService
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class ScreenContextSnapshot(
+    val connected: Boolean = false,
+    val packageName: String = "",
+    val text: String = "",
+    val updatedAt: Long = 0L
+)
+
+/**
+ * User-enabled screen context bridge.
+ *
+ * Screen text stays in process memory only. It is not written to disk, logged,
+ * or sent to a server by this service.
+ */
+object ScreenContextStore {
+    private val _snapshot = MutableStateFlow(ScreenContextSnapshot())
+    val snapshot: StateFlow<ScreenContextSnapshot> = _snapshot.asStateFlow()
+    @Volatile private var activeService: MikasaAccessibilityService? = null
+
+    internal fun attach(service: MikasaAccessibilityService) {
+        activeService = service
+        _snapshot.value = _snapshot.value.copy(connected = true)
+    }
+
+    internal fun detach(service: MikasaAccessibilityService) {
+        if (activeService === service) activeService = null
+        _snapshot.value = _snapshot.value.copy(connected = false)
+    }
+
+    internal fun publish(packageName: String, text: String) {
+        _snapshot.value = ScreenContextSnapshot(
+            connected = activeService != null,
+            packageName = packageName,
+            text = text.take(MAX_CAPTURE_CHARS),
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
+    fun goBack(): Boolean = activeService?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true
+    fun scrollForward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+    fun scrollBackward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+
+    private const val MAX_CAPTURE_CHARS = 6000
+}
+
+class MikasaAccessibilityService : AccessibilityService() {
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        ScreenContextStore.attach(this)
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val packageName = event.packageName?.toString().orEmpty()
+        if (packageName.isBlank() || packageName == this.packageName) return
+
+        val root = rootInActiveWindow ?: return
+        val output = StringBuilder()
+        appendVisibleText(root, output, 0)
+        ScreenContextStore.publish(packageName, output.toString())
+    }
+
+    private fun appendVisibleText(node: AccessibilityNodeInfo?, output: StringBuilder, depth: Int) {
+        if (node == null || depth > MAX_DEPTH || output.length >= MAX_CAPTURE_CHARS) return
+        if (node.isVisibleToUser && !node.isPassword) {
+            val label = node.text?.toString()?.trim().orEmpty()
+                .ifBlank { node.contentDescription?.toString()?.trim().orEmpty() }
+            if (label.isNotBlank() && !output.contains(label)) {
+                if (output.isNotEmpty()) output.append('\n')
+                output.append(label.take(500))
+            }
+        }
+        for (index in 0 until node.childCount) {
+            if (output.length >= MAX_CAPTURE_CHARS) break
+            appendVisibleText(node.getChild(index), output, depth + 1)
+        }
+    }
+
+    internal fun scroll(action: Int): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return root.performAction(action)
+    }
+
+    override fun onInterrupt() = Unit
+
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        ScreenContextStore.detach(this)
+        return super.onUnbind(intent)
+    }
+
+    companion object {
+        private const val MAX_DEPTH = 18
+        private const val MAX_CAPTURE_CHARS = 6000
+    }
+}

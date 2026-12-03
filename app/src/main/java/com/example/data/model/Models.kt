@@ -223,6 +223,7 @@ data class CharacterProfile(
     val voiceLanguageTag: String = "bn-BD",
     val avatarImageUrl: String = "",
     val avatarModelUrl: String = "",
+    val voiceAssetUrl: String = "",
     val accentColorHex: String = "#F43F5E",
     val enabled: Boolean = true,
     val version: Long = 1L,

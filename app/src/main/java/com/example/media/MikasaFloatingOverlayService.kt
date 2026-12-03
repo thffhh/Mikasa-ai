@@ -15,7 +15,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,13 +29,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
@@ -287,15 +283,13 @@ fun FloatingOverlayContent(
                     .clickable { onToggleExpand() }
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(
-                            id = if (s.activeCompanionId == "eren") R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                        ),
-                        contentDescription = "Floating AI Bubble",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
+                    com.example.ui.components.EnergyCircle(
+                        companionId = s.activeCompanionId,
+                        emotion = if (s.isThinking) com.example.data.model.CompanionEmotion.THINKING else com.example.data.model.CompanionEmotion.NEUTRAL,
+                        isSpeaking = false,
+                        isListening = false,
+                        size = 54.dp,
+                        animate = false
                     )
                 }
             }
@@ -321,20 +315,19 @@ fun FloatingOverlayContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(
-                                shape = CircleShape,
-                                color = accent,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.img_mikasa_avatar),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp).clip(CircleShape)
-                                    )
-                                }
-                            }
-                            Text("MIKASA AI Overlay", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                            com.example.ui.components.EnergyCircle(
+                                companionId = s.activeCompanionId,
+                                emotion = if (s.isThinking) com.example.data.model.CompanionEmotion.THINKING else com.example.data.model.CompanionEmotion.NEUTRAL,
+                                isSpeaking = false,
+                                isListening = false,
+                                size = 28.dp,
+                                animate = false
+                            )
+                            Text(
+                                if (s.activeCompanionId == "eren") "EREN · MALE" else "MIKASA · FEMALE",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color.White
+                            )
                         }
                         Row {
                             IconButton(onClick = {

@@ -542,8 +542,8 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     }
                     OutlinedTextField(value = newCharVoiceLanguage, onValueChange = { newCharVoiceLanguage = it.take(20) }, label = { Text("Voice language tag") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS, saved for model viewer integration)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("Voice is selected from voices already installed on the device. GLB URL is stored as companion configuration; a full 3D model renderer is not included in this build yet.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Voice is selected from voices installed on this device. A valid HTTPS GLB URL opens the interactive 3D viewer; large models may be slow on low-RAM phones. Avatar image remains the fallback.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     OutlinedButton(
                         onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName) },
                         modifier = Modifier.fillMaxWidth()

@@ -127,9 +127,7 @@ class MikasaAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         if (!isCurrentCapturedWindow(root)) return false
         val matches = mutableListOf<AccessibilityNodeInfo>()
-        collectMatchingNodes(root, cleanLabel, matches, predicate = { node ->
-            node.isClickable && !node.isPassword
-        })
+        collectClickableMatches(root, cleanLabel, matches)
         return matches.singleOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     }
 
@@ -160,6 +158,42 @@ class MikasaAccessibilityService : AccessibilityService() {
             System.currentTimeMillis() - captured.updatedAt in 0..60_000L
     }
 
+    private fun collectClickableMatches(
+        node: AccessibilityNodeInfo?,
+        label: String,
+        matches: MutableList<AccessibilityNodeInfo>,
+        depth: Int = 0
+    ) {
+        if (node == null || depth > MAX_DEPTH || matches.size > 1) return
+        if (node.isVisibleToUser && !node.isPassword && nodeMatchesLabel(node, label)) {
+            var target: AccessibilityNodeInfo? = node
+            var parentDepth = 0
+            while (target != null && parentDepth < MAX_CLICKABLE_ANCESTORS) {
+                if (target.isClickable && !target.isPassword) {
+                    if (matches.none { it == target }) matches.add(target)
+                    break
+                }
+                target = target.parent
+                parentDepth++
+            }
+        }
+        for (index in 0 until node.childCount) {
+            if (matches.size > 1) break
+            collectClickableMatches(node.getChild(index), label, matches, depth + 1)
+        }
+    }
+
+    private fun nodeMatchesLabel(node: AccessibilityNodeInfo, label: String): Boolean {
+        val labels = buildList {
+            node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                node.hintText?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+            }
+        }
+        return labels.any { it.equals(label, ignoreCase = true) }
+    }
+
     private fun collectMatchingNodes(
         node: AccessibilityNodeInfo?,
         label: String,
@@ -168,17 +202,8 @@ class MikasaAccessibilityService : AccessibilityService() {
         depth: Int = 0
     ) {
         if (node == null || depth > MAX_DEPTH || matches.size > 1) return
-        if (node.isVisibleToUser && !node.isPassword && predicate(node)) {
-            val labels = buildList {
-                node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
-                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    node.hintText?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
-                }
-            }
-            if (labels.any { it.equals(label, ignoreCase = true) }) {
-                matches.add(node)
-            }
+        if (node.isVisibleToUser && !node.isPassword && predicate(node) && nodeMatchesLabel(node, label)) {
+            if (matches.none { it == node }) matches.add(node)
         }
         for (index in 0 until node.childCount) {
             if (matches.size > 1) break
@@ -195,6 +220,7 @@ class MikasaAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val MAX_DEPTH = 18
+        private const val MAX_CLICKABLE_ANCESTORS = 6
         private const val MAX_CAPTURE_CHARS = 6000
     }
 }

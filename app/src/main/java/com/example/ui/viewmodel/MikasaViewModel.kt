@@ -88,6 +88,7 @@ class MikasaViewModel(
 ) : ViewModel() {
 
     val voiceEngine = VoiceEngine(appContext)
+    private val secureSecretStore by lazy { SecureSecretStore(appContext).also { it.migrateLegacyApiKey() } }
 
     private fun <T> Flow<T>.toUiStateFlow(): StateFlow<UiState<T>> =
         this.map<T, UiState<T>> { UiState.Success(it) }
@@ -403,7 +404,7 @@ class MikasaViewModel(
                     memories = mems,
                     deviceSummary = deviceDesc,
                     modelName = config.defaultModel,
-                    customApiKey = SecureSecretStore(appContext).get("gemini_api_key").orEmpty()
+                    customApiKey = secureSecretStore.get("gemini_api_key").orEmpty()
                 ).collect { accumulated ->
                     finalReply = accumulated
                     _aiStreamState.value = AiStreamUiState(

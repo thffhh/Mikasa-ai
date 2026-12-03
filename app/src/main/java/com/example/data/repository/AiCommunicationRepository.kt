@@ -1,0 +1,193 @@
+package com.example.data.repository
+
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+
+/**
+ * Consent-gated inbox and call-invitation transport for companion-to-companion communication.
+ *
+ * This class sends text messages and audio-call invitations only. A PENDING/ACCEPTED call
+ * invitation is not a live audio connection; real-time media requires a separately implemented
+ * WebRTC/signaling and foreground-call lifecycle.
+ */
+data class AiCommunicationPreferences(
+    val userId: String = "",
+    val allowMessages: Boolean = false,
+    val allowCalls: Boolean = false,
+    val updatedAt: Timestamp? = null
+)
+
+data class AiDirectMessage(
+    val id: String = "",
+    val fromUid: String = "",
+    val toUid: String = "",
+    val fromCompanionId: String = "mikasa",
+    val toCompanionId: String = "mikasa",
+    val body: String = "",
+    val status: String = "PENDING",
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null
+)
+
+data class AiCallInvitation(
+    val id: String = "",
+    val fromUid: String = "",
+    val toUid: String = "",
+    val fromCompanionId: String = "mikasa",
+    val toCompanionId: String = "mikasa",
+    val callType: String = "AUDIO",
+    val status: String = "PENDING",
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null
+)
+
+class AiCommunicationRepository(
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+) {
+    private fun currentUid(): String =
+        auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Sign in before using AI-to-AI communication.")
+
+    private fun requireCompanion(id: String): String =
+        id.takeIf { it == "mikasa" || it == "eren" }
+            ?: throw IllegalArgumentException("Unknown companion.")
+
+    suspend fun updatePreferences(allowMessages: Boolean, allowCalls: Boolean): Result<Unit> =
+        runCatching {
+            val uid = currentUid()
+            db.collection("users").document(uid)
+                .collection("communication_settings").document("preferences")
+                .set(
+                    mapOf(
+                        "userId" to uid,
+                        "allowMessages" to allowMessages,
+                        "allowCalls" to allowCalls,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+        }
+
+    fun observeIncomingMessages(): Flow<List<AiDirectMessage>> {
+        val uid = currentUid()
+        return db.collection("ai_messages")
+            .whereEqualTo("toUid", uid)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.documents.mapNotNull { doc ->
+                    doc.toObject(AiDirectMessage::class.java)?.copy(id = doc.id)
+                }
+            }
+    }
+
+    fun observeIncomingCalls(): Flow<List<AiCallInvitation>> {
+        val uid = currentUid()
+        return db.collection("ai_calls")
+            .whereEqualTo("toUid", uid)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.documents.mapNotNull { doc ->
+                    doc.toObject(AiCallInvitation::class.java)?.copy(id = doc.id)
+                }
+            }
+    }
+
+    suspend fun sendMessage(
+        recipientUid: String,
+        fromCompanionId: String,
+        toCompanionId: String,
+        body: String
+    ): Result<String> = runCatching {
+        val senderUid = currentUid()
+        require(recipientUid.isNotBlank() && recipientUid != senderUid) {
+            "Choose another signed-in user."
+        }
+        val cleanBody = body.trim()
+        require(cleanBody.isNotEmpty() && cleanBody.length <= 4000) {
+            "Message must contain 1–4000 characters."
+        }
+        val ref = db.collection("ai_messages").document()
+        ref.set(
+            mapOf(
+                "fromUid" to senderUid,
+                "toUid" to recipientUid,
+                "fromCompanionId" to requireCompanion(fromCompanionId),
+                "toCompanionId" to requireCompanion(toCompanionId),
+                "body" to cleanBody,
+                "status" to "PENDING",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        ref.id
+    }
+
+    suspend fun respondToMessage(messageId: String, accept: Boolean): Result<Unit> =
+        runCatching {
+            require(messageId.isNotBlank())
+            db.collection("ai_messages").document(messageId)
+                .update(
+                    mapOf(
+                        "status" to if (accept) "ACCEPTED" else "DECLINED",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+        }
+
+    suspend fun requestAudioCall(
+        recipientUid: String,
+        fromCompanionId: String,
+        toCompanionId: String
+    ): Result<String> = runCatching {
+        val senderUid = currentUid()
+        require(recipientUid.isNotBlank() && recipientUid != senderUid) {
+            "Choose another signed-in user."
+        }
+        val ref = db.collection("ai_calls").document()
+        ref.set(
+            mapOf(
+                "fromUid" to senderUid,
+                "toUid" to recipientUid,
+                "fromCompanionId" to requireCompanion(fromCompanionId),
+                "toCompanionId" to requireCompanion(toCompanionId),
+                "callType" to "AUDIO",
+                "status" to "PENDING",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        ref.id
+    }
+
+    suspend fun respondToCall(callId: String, accept: Boolean): Result<Unit> =
+        runCatching {
+            require(callId.isNotBlank())
+            db.collection("ai_calls").document(callId)
+                .update(
+                    mapOf(
+                        "status" to if (accept) "ACCEPTED" else "DECLINED",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+        }
+
+    suspend fun cancelCall(callId: String): Result<Unit> = runCatching {
+        require(callId.isNotBlank())
+        db.collection("ai_calls").document(callId)
+            .update(
+                mapOf(
+                    "status" to "CANCELLED",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+    }
+}

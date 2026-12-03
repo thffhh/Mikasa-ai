@@ -1,11 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,17 +55,6 @@ fun FloatingCompanionBubble(
 
     var offsetX by remember { mutableFloatStateOf(280f) }
     var offsetY by remember { mutableFloatStateOf(520f) }
-
-    val pulse = rememberInfiniteTransition(label = "bubblePulse")
-    val glowScale by pulse.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glowScale"
-    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         Surface(

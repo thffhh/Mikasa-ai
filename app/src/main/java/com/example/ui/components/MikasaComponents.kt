@@ -321,192 +321,55 @@ fun CompanionAvatarStage(
     onSwitchCompanion: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val isEren = companion.id.equals("eren", ignoreCase = true)
-    val bundledModelUrl = remember(context, companion.id) {
-        runCatching {
-            context.assets.open("characters/${companion.id}.glb").use { }
-            "https://appassets.androidplatform.net/assets/characters/${companion.id}.glb"
-        }.getOrNull()
-    }
-    val stageModelUrl = companion.avatarModelUrl.takeIf { it.startsWith("https://", ignoreCase = true) }
-        ?: bundledModelUrl
-    val activeAnimationName = when {
-        isSpeaking -> companion.speakingAnimationName.ifBlank { companion.idleAnimationName }
-        isListening -> companion.listeningAnimationName.ifBlank { companion.idleAnimationName }
-        emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL ->
-            companion.thinkingAnimationName.ifBlank { companion.idleAnimationName }
-        else -> companion.idleAnimationName
-    }
-    val baseAccent by animateColorAsState(
-        targetValue = when {
-            isSpeaking -> NeonEmerald
-            isListening -> ElectricCyan
-            emotion == CompanionEmotion.EXCITED -> MikasaCrimson
-            emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL -> ErenAzure
-            isEren -> ErenAzure
-            else -> MikasaCrimson
-        },
-        animationSpec = tween(350),
-        label = "avatarAccent"
-    )
-
-    val infiniteTransition = rememberInfiniteTransition(label = "avatarPulse")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isSpeaking || isListening) 750 else 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseVal"
-    )
-    val orbitAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbitAngle"
-    )
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    val accent = if (isEren) ErenAzure else MikasaCrimson
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            modifier = Modifier.size(size + 36.dp),
+            modifier = Modifier.size(size + 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                val outerRadius = (this.size.minDimension / 2f) - 4f
-                val innerRadius = outerRadius * 0.84f
-
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(baseAccent.copy(alpha = 0.34f + 0.16f * pulse), Color.Transparent),
-                        center = center,
-                        radius = outerRadius
-                    ),
-                    radius = outerRadius,
-                    center = center
-                )
-
-                // Outer orbital HUD ring
-                drawArc(
-                    color = baseAccent.copy(alpha = 0.9f),
-                    startAngle = orbitAngle,
-                    sweepAngle = 115f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - outerRadius, center.y - outerRadius),
-                    size = Size(outerRadius * 2f, outerRadius * 2f),
-                    style = Stroke(width = 3.5f, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = ElectricCyan.copy(alpha = 0.65f),
-                    startAngle = orbitAngle + 180f,
-                    sweepAngle = 95f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - outerRadius, center.y - outerRadius),
-                    size = Size(outerRadius * 2f, outerRadius * 2f),
-                    style = Stroke(width = 2.5f, cap = StrokeCap.Round)
-                )
-
-                // Counter-rotating inner precision arc
-                drawArc(
-                    color = CyberViolet.copy(alpha = 0.55f),
-                    startAngle = -orbitAngle * 1.4f,
-                    sweepAngle = 70f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - innerRadius, center.y - innerRadius),
-                    size = Size(innerRadius * 2f, innerRadius * 2f),
-                    style = Stroke(width = 2.0f, cap = StrokeCap.Round)
-                )
-
-                // Calibration HUD ticks
-                for (i in 0 until 12) {
-                    val deg = i * 30f + (orbitAngle * 0.25f)
-                    val rad = deg * (PI / 180.0)
-                    val p1 = Offset(
-                        center.x + (outerRadius - 5f) * cos(rad).toFloat(),
-                        center.y + (outerRadius - 5f) * sin(rad).toFloat()
-                    )
-                    val p2 = Offset(
-                        center.x + (outerRadius - 1f) * cos(rad).toFloat(),
-                        center.y + (outerRadius - 1f) * sin(rad).toFloat()
-                    )
-                    drawLine(
-                        color = baseAccent.copy(alpha = if (i % 3 == 0) 0.7f else 0.25f),
-                        start = p1,
-                        end = p2,
-                        strokeWidth = 1.8f
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier.size(size),
-                contentAlignment = Alignment.Center
-            ) {
-                if (stageModelUrl != null) {
-                    CompanionModelViewer(
-                        modelUrl = stageModelUrl,
-                        modelName = companion.name,
-                        animationName = activeAnimationName,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Text(
-                        text = "3D model pending",
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-
             Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 2.dp),
-                shape = RoundedCornerShape(50),
-                color = ObsidianVoid.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, baseAccent.copy(alpha = 0.75f))
+                shape = CircleShape,
+                color = ObsidianVoid,
+                border = BorderStroke(2.dp, accent),
+                shadowElevation = 8.dp,
+                modifier = Modifier.size(size)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    if (isSpeaking || isListening) {
-                        AudioWaveBars(color = baseAccent, phase = pulse)
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(baseAccent)
-                        )
-                    }
-                    Text(
-                        text = when {
-                            isSpeaking -> "Speaking"
-                            isListening -> "Listening"
-                            else -> emotion.label
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = baseAccent
-                    )
-                }
+                Image(
+                    painter = painterResource(
+                        id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
+                    ),
+                    contentDescription = companion.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            }
+            Surface(
+                modifier = Modifier.align(Alignment.BottomEnd),
+                shape = CircleShape,
+                color = if (isSpeaking) NeonEmerald else if (isListening) ElectricCyan else accent,
+                border = BorderStroke(2.dp, ObsidianVoid)
+            ) {
+                Box(Modifier.size(13.dp))
             }
         }
-
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(companion.name, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+        Text(
+            text = when {
+                isSpeaking -> "Speaking"
+                isListening -> "Listening"
+                emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL -> "Thinking"
+                else -> "Ready"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = accent
+        )
         if (onSwitchCompanion != null) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(50),
-                color = CharcoalSurface.copy(alpha = 0.92f),
+                color = CharcoalSurface,
                 border = BorderStroke(1.dp, GlassBorder)
             ) {
                 Row(

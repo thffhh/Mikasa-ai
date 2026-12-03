@@ -194,14 +194,12 @@ fun AuthScreen(
                     CompanionShowcaseCard(
                         name = "Mikasa",
                         role = "Calm Orchestrator",
-                        imageRes = R.drawable.img_mikasa_avatar,
                         accent = MikasaCrimson,
                         modifier = Modifier.weight(1f)
                     )
                     CompanionShowcaseCard(
                         name = "Eren",
                         role = "Tech Strategist",
-                        imageRes = R.drawable.img_eren_avatar,
                         accent = ErenAzure,
                         modifier = Modifier
                             .weight(1f)
@@ -325,7 +323,6 @@ fun AuthScreen(
 private fun CompanionShowcaseCard(
     name: String,
     role: String,
-    imageRes: Int,
     accent: Color,
     modifier: Modifier = Modifier
 ) {
@@ -338,14 +335,13 @@ private fun CompanionShowcaseCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = imageRes),
-                contentDescription = "$name preview",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, accent, CircleShape)
+            com.example.ui.components.EnergyCircle(
+                companionId = name.lowercase(),
+                emotion = com.example.data.model.CompanionEmotion.NEUTRAL,
+                isSpeaking = false,
+                isListening = false,
+                size = 72.dp,
+                animate = false
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)

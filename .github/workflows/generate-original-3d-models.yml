@@ -34,6 +34,7 @@ jobs:
           test -s build/characters/eren.glb
           ls -lh build/characters/*.glb
           sha256sum build/characters/*.glb
+          python3 tools/blender/validate_glb.py build/characters/mikasa.glb build/characters/eren.glb
 
       - name: Bundle generated GLB files into the Android app
         if: github.event_name == 'push'

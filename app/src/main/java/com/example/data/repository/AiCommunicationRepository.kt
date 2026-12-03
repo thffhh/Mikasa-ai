@@ -84,16 +84,23 @@ class AiCommunicationRepository(
                 ).await()
         }
 
+    suspend fun loadPreferences(): Result<AiCommunicationPreferences> = execute {
+        val uid = currentUid()
+        val snapshot = db.collection("users").document(uid)
+            .collection("communication_settings").document("preferences").get().await()
+        snapshot.toObject(AiCommunicationPreferences::class.java)
+            ?: AiCommunicationPreferences(userId = uid)
+    }
+
     fun observeIncomingMessages(): Flow<List<AiDirectMessage>> {
         val uid = currentUid()
         return db.collection("ai_messages")
             .whereEqualTo("toUid", uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
             .snapshots()
             .map { snapshot ->
                 snapshot.documents.mapNotNull { doc ->
                     doc.toObject(AiDirectMessage::class.java)?.copy(id = doc.id)
-                }
+                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
     }
 
@@ -106,7 +113,7 @@ class AiCommunicationRepository(
             .map { snapshot ->
                 snapshot.documents.mapNotNull { doc ->
                     doc.toObject(AiCallInvitation::class.java)?.copy(id = doc.id)
-                }
+                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
     }
 

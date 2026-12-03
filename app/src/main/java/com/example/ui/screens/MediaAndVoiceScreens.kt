@@ -706,6 +706,11 @@ fun LiveVoiceScreen(viewModel: MikasaViewModel) {
     val voiceStatus by viewModel.voiceEngine.status.collectAsStateWithLifecycle()
     val aiStream by viewModel.aiStreamState.collectAsStateWithLifecycle()
 
+    // Stop microphone capture whenever the Live Voice screen leaves composition.
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.voiceEngine.stopListening() }
+    }
+
     val companion = remember(profileState, charactersState) { viewModel.activeCompanion() }
     val compAccent = companionAccentColor(companion.id)
     val langTag = (profileState as? UiState.Success)?.data?.preferredLanguage ?: "en-US"

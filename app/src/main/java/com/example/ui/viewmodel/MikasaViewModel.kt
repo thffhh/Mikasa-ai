@@ -30,6 +30,7 @@ import com.example.data.model.UserTask
 import com.example.data.model.WindowType
 import com.example.data.model.WorkspaceApp
 import com.example.data.model.WorkspaceWindow
+import com.example.data.security.SecureSecretStore
 import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
 import com.example.device.ScreenContextStore
@@ -401,7 +402,8 @@ class MikasaViewModel(
                     historyPairs = currentHistory,
                     memories = mems,
                     deviceSummary = deviceDesc,
-                    modelName = config.defaultModel
+                    modelName = config.defaultModel,
+                    customApiKey = SecureSecretStore(appContext).get("gemini_api_key").orEmpty()
                 ).collect { accumulated ->
                     finalReply = accumulated
                     _aiStreamState.value = AiStreamUiState(

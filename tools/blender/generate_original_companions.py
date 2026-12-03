@@ -116,7 +116,6 @@ def curve_line(name, points, bevel, mat, armature, bone):
         p.handle_right_type = "AUTO"
     obj = bpy.data.objects.new(name, curve)
     bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(mat)
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.convert(target="MESH")
@@ -137,6 +136,8 @@ def build_rig():
         "chest": ((0, 0, 1.25), (0, 0, 1.58), "spine"),
         "neck": ((0, 0, 1.56), (0, 0, 1.72), "chest"),
         "head": ((0, 0, 1.70), (0, 0, 2.04), "neck"),
+        "eye.L": ((0.078, -0.14, 1.91), (0.078, -0.20, 1.91), "head"),
+        "eye.R": ((-0.078, -0.14, 1.91), (-0.078, -0.20, 1.91), "head"),
         "upper_arm.L": ((0.19, 0, 1.51), (0.40, 0, 1.25), "chest"),
         "forearm.L": ((0.40, 0, 1.25), (0.46, -0.01, 0.99), "upper_arm.L"),
         "hand.L": ((0.46, -0.01, 0.99), (0.48, -0.03, 0.88), "forearm.L"),
@@ -240,9 +241,10 @@ def build_character(name, palette):
 
     # Eyes, irises, pupils and brows sit on the forward (-Y) face plane.
     for side, label in ((1, "L"), (-1, "R")):
-        sphere(name + "_Eye_" + label, (side * 0.078, -0.153, 1.91), (0.045, 0.025, 0.027), eye_white, arm, "head", 20, 12)
-        sphere(name + "_Iris_" + label, (side * 0.078, -0.178, 1.91), (0.019, 0.012, 0.021), iris, arm, "head", 16, 10)
-        sphere(name + "_Pupil_" + label, (side * 0.078, -0.188, 1.91), (0.008, 0.007, 0.014), pupil, arm, "head", 12, 8)
+        eye_bone = "eye." + label
+        sphere(name + "_Eye_" + label, (side * 0.078, -0.153, 1.91), (0.045, 0.025, 0.027), eye_white, arm, eye_bone, 20, 12)
+        sphere(name + "_Iris_" + label, (side * 0.078, -0.178, 1.91), (0.019, 0.012, 0.021), iris, arm, eye_bone, 16, 10)
+        sphere(name + "_Pupil_" + label, (side * 0.078, -0.188, 1.91), (0.008, 0.007, 0.014), pupil, arm, eye_bone, 12, 8)
         curve_line(name + "_Brow_" + label,
                    [(side * 0.125, -0.158, 1.958), (side * 0.078, -0.17, 1.97), (side * 0.035, -0.158, 1.958)],
                    0.008, hair, arm, "head")

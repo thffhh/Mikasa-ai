@@ -405,7 +405,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var ytEnabled by remember(currentConfig.youtubeEnabled) { mutableStateOf(currentConfig.youtubeEnabled) }
     var voiceEnabled by remember(currentConfig.voiceEnabled) { mutableStateOf(currentConfig.voiceEnabled) }
     var virtualWebEnabled by remember(currentConfig.virtualWebEnabled) { mutableStateOf(currentConfig.virtualWebEnabled) }
-    var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(currentConfig.customGeminiApiKey) }
+    var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(context.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE).getString("custom_gemini_api_key", null) ?: currentConfig.customGeminiApiKey) }
 
     var newCharName by remember { mutableStateOf("") }
     var newCharGender by remember { mutableStateOf("Female") }

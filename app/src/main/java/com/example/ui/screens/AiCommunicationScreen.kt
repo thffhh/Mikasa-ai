@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,12 +25,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.repository.AiCommunicationRepository
+import com.example.device.VoiceEngine
 import com.example.data.ai.MikasaAiEngine
 import com.example.data.model.DefaultCompanions
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 @Composable
@@ -37,6 +42,12 @@ fun AiCommunicationScreen() {
     val context = LocalContext.current
     val repository = remember(context) { AiCommunicationRepository(context) }
     val aiEngine = remember { MikasaAiEngine() }
+    val announcementVoice = remember(context) { VoiceEngine(context) }
+    var initialInboxLoaded by remember { mutableStateOf(false) }
+    val announcedRequestIds = remember { mutableSetOf<String>() }
+    DisposableEffect(announcementVoice) {
+        onDispose { announcementVoice.release() }
+    }
     val incomingMessages by remember(repository) { repository.observeIncomingMessages() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val sentMessages by remember(repository) { repository.observeSentMessages() }
@@ -55,6 +66,50 @@ fun AiCommunicationScreen() {
     var toCompanion by remember { mutableStateOf("mikasa") }
     var status by remember { mutableStateOf("AI-to-AI communication is off until you opt in.") }
     var isGenerating by remember { mutableStateOf(false) }
+
+    LaunchedEffect(incomingMessages, incomingCalls) {
+        if (!initialInboxLoaded) {
+            announcedRequestIds.addAll(incomingMessages.map { it.id })
+            announcedRequestIds.addAll(incomingCalls.map { it.id })
+            initialInboxLoaded = true
+            return@LaunchedEffect
+        }
+
+        val newCall = incomingCalls.firstOrNull {
+            it.status == "PENDING" && it.id !in announcedRequestIds
+        }
+        val newMessage = incomingMessages.firstOrNull {
+            it.status == "PENDING" && it.id !in announcedRequestIds
+        }
+        val announcement = when {
+            newCall != null -> {
+                announcedRequestIds.add(newCall.id)
+                val profile = if (newCall.toCompanionId == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
+                profile to "You have an incoming audio call request from ${newCall.fromCompanionId}. Say accept or reject."
+            }
+            newMessage != null -> {
+                announcedRequestIds.add(newMessage.id)
+                val profile = if (newMessage.toCompanionId == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
+                profile to "You have a new message request from ${newMessage.fromCompanionId}. Open AI Connections to accept or reject."
+            }
+            else -> null
+        }
+        announcement?.let { (profile, text) ->
+            val ready = withTimeoutOrNull(4_000L) {
+                announcementVoice.status.first { it.ttsReady || it.error != null }.ttsReady
+            } ?: false
+            if (ready) {
+                announcementVoice.speak(
+                    text,
+                    profile.voiceLanguageTag,
+                    profile.voicePitch.toFloat(),
+                    profile.voiceRate.toFloat(),
+                    profile.voiceName,
+                    profile.gender
+                )
+            }
+        }
+    }
 
     LaunchedEffect(repository) {
         repository.loadPreferences().onSuccess {

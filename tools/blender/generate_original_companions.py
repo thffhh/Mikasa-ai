@@ -1,3 +1,4 @@
+# Original procedural companion authoring source.
 """
 Generate original, procedural Mikasa/Eren 3D companion prototypes.
 Run with Blender 4.x:

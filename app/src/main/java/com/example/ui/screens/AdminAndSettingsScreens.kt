@@ -426,6 +426,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var newCharAvatarImageUrl by remember { mutableStateOf("") }
     var newCharAvatarModelUrl by remember { mutableStateOf("") }
     var newCharVoiceAssetUrl by remember { mutableStateOf("") }
+    var newCharIdleAnimation by remember { mutableStateOf("") }
+    var newCharSpeakingAnimation by remember { mutableStateOf("") }
+    var newCharListeningAnimation by remember { mutableStateOf("") }
+    var newCharThinkingAnimation by remember { mutableStateOf("") }
 
     fun uploadTargetId(): String = editingCharacterId.ifBlank {
         newCharName.lowercase().replace(Regex("[^a-z0-9_]"), "_").take(64)
@@ -584,6 +588,11 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharVoiceAssetUrl, onValueChange = { newCharVoiceAssetUrl = it.take(500) }, label = { Text("Voice sample URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("GLB animation names (must match animations embedded in the model)", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
+                    OutlinedTextField(value = newCharIdleAnimation, onValueChange = { newCharIdleAnimation = it.take(120) }, label = { Text("Idle animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharSpeakingAnimation, onValueChange = { newCharSpeakingAnimation = it.take(120) }, label = { Text("Speaking animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharListeningAnimation, onValueChange = { newCharListeningAnimation = it.take(120) }, label = { Text("Listening animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharThinkingAnimation, onValueChange = { newCharThinkingAnimation = it.take(120) }, label = { Text("Thinking animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (viewModel.userEmail.equals("devineitachi6@gmail.com", ignoreCase = true)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { avatarAssetPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
@@ -631,6 +640,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         avatarImageUrl = newCharAvatarImageUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         avatarModelUrl = newCharAvatarModelUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         voiceAssetUrl = newCharVoiceAssetUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
+                                        idleAnimationName = newCharIdleAnimation,
+                                        speakingAnimationName = newCharSpeakingAnimation,
+                                        listeningAnimationName = newCharListeningAnimation,
+                                        thinkingAnimationName = newCharThinkingAnimation,
                                         accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
                                         enabled = newCharEnabled
                                     )
@@ -647,6 +660,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                 newCharAvatarImageUrl = ""
                                 newCharAvatarModelUrl = ""
                                 newCharVoiceAssetUrl = ""
+                                newCharIdleAnimation = ""
+                                newCharSpeakingAnimation = ""
+                                newCharListeningAnimation = ""
+                                newCharThinkingAnimation = ""
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -678,6 +695,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         newCharAvatarImageUrl = c.avatarImageUrl
                         newCharAvatarModelUrl = c.avatarModelUrl
                         newCharVoiceAssetUrl = c.voiceAssetUrl
+                        newCharIdleAnimation = c.idleAnimationName
+                        newCharSpeakingAnimation = c.speakingAnimationName
+                        newCharListeningAnimation = c.listeningAnimationName
+                        newCharThinkingAnimation = c.thinkingAnimationName
                     }
                 ) {
                     Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)

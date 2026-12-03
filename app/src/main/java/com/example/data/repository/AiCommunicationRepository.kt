@@ -1,5 +1,7 @@
 package com.example.data.repository
 
+import android.content.Context
+import com.example.R
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
@@ -49,6 +51,10 @@ class AiCommunicationRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) {
+    constructor(context: Context) : this(
+        FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id)),
+        FirebaseAuth.getInstance()
+    )
     private fun currentUid(): String =
         auth.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Sign in before using AI-to-AI communication.")

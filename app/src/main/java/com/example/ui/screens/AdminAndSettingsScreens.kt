@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.UiState
 import com.example.data.model.AdminConfig
 import com.example.data.model.CharacterProfile
+import com.example.data.security.SecureSecretStore
 import com.example.data.repository.signOutUser
 import com.example.media.MediaPlaybackBus
 import com.example.ui.components.CosmicBackdrop
@@ -402,12 +403,13 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     val chars = (charsState as? UiState.Success)?.data.orEmpty()
     val audits = (auditState as? UiState.Success)?.data.orEmpty()
     val context = LocalContext.current
+    val secretStore = remember(context) { SecureSecretStore(context).also { it.migrateLegacyApiKey() } }
 
     var defaultModel by remember(currentConfig.defaultModel) { mutableStateOf(currentConfig.defaultModel) }
     var ytEnabled by remember(currentConfig.youtubeEnabled) { mutableStateOf(currentConfig.youtubeEnabled) }
     var voiceEnabled by remember(currentConfig.voiceEnabled) { mutableStateOf(currentConfig.voiceEnabled) }
     var virtualWebEnabled by remember(currentConfig.virtualWebEnabled) { mutableStateOf(currentConfig.virtualWebEnabled) }
-    var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(context.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE).getString("custom_gemini_api_key", null) ?: currentConfig.customGeminiApiKey) }
+    var customApiKey by remember(currentConfig.customGeminiApiKey) { mutableStateOf(secretStore.get("gemini_api_key") ?: currentConfig.customGeminiApiKey) }
 
     var editingCharacterId by remember { mutableStateOf("") }
     var newCharName by remember { mutableStateOf("") }
@@ -509,8 +511,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                     customGeminiApiKey = customApiKey
                                 )
                             )
-                            val prefs = context.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE)
-                            prefs.edit().putString("custom_gemini_api_key", customApiKey).apply()
+                            secretStore.put("gemini_api_key", customApiKey)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = ObsidianVoid)

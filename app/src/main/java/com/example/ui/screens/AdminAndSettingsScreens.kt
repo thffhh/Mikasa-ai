@@ -513,7 +513,8 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                     customGeminiApiKey = customApiKey
                                 )
                             )
-                            secretStore.put("gemini_api_key", customApiKey)
+                            runCatching { secretStore.put("gemini_api_key", customApiKey) }
+                                .onFailure { viewModel.reportBanner("Could not securely save the API key: ${it.localizedMessage ?: "Keystore error"}") }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = ObsidianVoid)

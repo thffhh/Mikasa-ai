@@ -431,6 +431,34 @@ fun HomeScreen(
                 }
             }
 
+            // Daily Briefing from on-device telemetry and current tasks
+            item {
+                GlassCard(
+                    accentColor = compAccent,
+                    onClick = { onNavigate("tasks") }
+                ) {
+                    Text("DAILY BRIEFING", style = MaterialTheme.typography.labelSmall, color = compAccent)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "${telemetry.batteryPercent}% battery · ${telemetry.availableRamMb} MB RAM available",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "%.1f GB storage free · %d open tasks · %d recent conversations".format(
+                            telemetry.freeStorageGb,
+                            openTasks.size,
+                            recentConvs.size
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text("Tap to review your tasks and next actions", style = MaterialTheme.typography.labelSmall, color = compAccent)
+                }
+            }
+
             // Bento Subsystem Matrix (2-row horizontal launcher)
             item {
                 SectionHeader("Subsystem Matrix", "Tap any workspace engine", "View All") {

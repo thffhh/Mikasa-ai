@@ -231,7 +231,8 @@ def anime_head_mesh(name, mat, armature):
     sub = obj.modifiers.new("FaceSurfaceSubdivision", "SUBSURF")
     sub.levels = 1
     sub.render_levels = 1
-    return add_weighted(obj, armature, "head", mat)
+    # Keep the mesh object unwrapped so facial shape keys can be authored before armature binding.
+    return obj
 
 def build_character(name, palette):
     clear_scene()
@@ -288,6 +289,8 @@ def build_character(name, palette):
         sphere(name + "_Cheek_" + label, (side * 0.112, -0.115, 1.785), (0.066, 0.035, 0.052), skin, arm, "head", 20, 14)
         sphere(name + "_Nostril_" + label, (side * 0.014, -0.199, 1.810), (0.006, 0.004, 0.004), mouth_mat, arm, "head", 10, 8)
     curve_line(name + "_Philtrum", [(0, -0.179, 1.805), (0, -0.181, 1.792)], 0.0025, skin, arm, "head")
+    # Add skinning after morph targets exist; glTF exports both skin and facial animation data.
+    add_weighted(head, arm, "head", skin)
     # Eyes, irises, pupils and brows sit on the forward (-Y) face plane.
     for side, label in ((1, "L"), (-1, "R")):
         eye_bone = "eye." + label

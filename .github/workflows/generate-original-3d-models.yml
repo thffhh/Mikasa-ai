@@ -1,0 +1,41 @@
+name: Generate Original 3D Companion Models
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/blender/**"
+      - ".github/workflows/generate-original-3d-models.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+
+      - name: Generate original rigged companion prototypes
+        run: |
+          mkdir -p build/characters
+          blender --background --python tools/blender/generate_original_companions.py -- --output-dir build/characters
+          test -s build/characters/mikasa.glb
+          test -s build/characters/eren.glb
+          ls -lh build/characters/*.glb
+
+      - name: Upload GLB model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mikasa-eren-original-3d-prototypes
+          path: build/characters/*.glb
+          if-no-files-found: error
+          retention-days: 30

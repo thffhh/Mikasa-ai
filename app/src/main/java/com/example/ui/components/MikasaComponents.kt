@@ -1,8 +1,11 @@
 package com.example.ui.components
 
 import android.os.Build
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
 import org.json.JSONObject
 
 import androidx.compose.animation.animateColorAsState
@@ -223,6 +226,12 @@ private fun CompanionModelViewer(
     animationName: String,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val assetLoader = remember(context) {
+        WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+            .build()
+    }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     DisposableEffect(Unit) {
@@ -258,11 +267,16 @@ private fun CompanionModelViewer(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         settings.safeBrowsingEnabled = true
                     }
-                    webViewClient = WebViewClient()
+                    webViewClient = object : WebViewClientCompat() {
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+                    }
                     tag = "$safeModelUrl|$modelName"
                     setTag(android.R.id.content, animationName)
                     loadDataWithBaseURL(
-                        "https://modelviewer.dev/",
+                        "https://appassets.androidplatform.net/",
                         buildModelViewerHtml(safeModelUrl, modelName, animationName),
                         "text/html",
                         "UTF-8",
@@ -277,7 +291,7 @@ private fun CompanionModelViewer(
                     view.tag = modelKey
                     view.setTag(android.R.id.content, animationName)
                     view.loadDataWithBaseURL(
-                        "https://modelviewer.dev/",
+                        "https://appassets.androidplatform.net/",
                         buildModelViewerHtml(safeModelUrl, modelName, animationName),
                         "text/html",
                         "UTF-8",
@@ -306,7 +320,16 @@ fun CompanionAvatarStage(
     onSwitchCompanion: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isEren = companion.id.equals("eren", ignoreCase = true)
+    val bundledModelUrl = remember(context, companion.id) {
+        runCatching {
+            context.assets.open("characters/${companion.id}.glb").use { }
+            "https://appassets.androidplatform.net/assets/characters/${companion.id}.glb"
+        }.getOrNull()
+    }
+    val stageModelUrl = companion.avatarModelUrl.takeIf { it.startsWith("https://", ignoreCase = true) }
+        ?: bundledModelUrl
     val activeAnimationName = when {
         isSpeaking -> companion.speakingAnimationName.ifBlank { companion.idleAnimationName }
         isListening -> companion.listeningAnimationName.ifBlank { companion.idleAnimationName }
@@ -426,9 +449,9 @@ fun CompanionAvatarStage(
                 modifier = Modifier.size(size),
                 contentAlignment = Alignment.Center
             ) {
-                if (companion.avatarModelUrl.startsWith("https://", ignoreCase = true)) {
+                if (stageModelUrl != null) {
                     CompanionModelViewer(
-                        modelUrl = companion.avatarModelUrl,
+                        modelUrl = stageModelUrl,
                         modelName = companion.name,
                         animationName = activeAnimationName,
                         modifier = Modifier.fillMaxSize()

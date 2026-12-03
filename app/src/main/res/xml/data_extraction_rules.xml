@@ -3,9 +3,11 @@
     <cloud-backup>
         <!-- Keep locally stored provider credentials out of cloud backups. -->
         <exclude domain="sharedpref" path="mikasa_prefs.xml" />
+        <exclude domain="sharedpref" path="mikasa_secure_secrets.xml" />
     </cloud-backup>
     <device-transfer>
         <!-- Do not transfer the local API key to another device. -->
         <exclude domain="sharedpref" path="mikasa_prefs.xml" />
+        <exclude domain="sharedpref" path="mikasa_secure_secrets.xml" />
     </device-transfer>
 </data-extraction-rules>

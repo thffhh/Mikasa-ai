@@ -5,18 +5,20 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    function isAdmin() {
-      return isSignedIn() && (
-        firestore.exists(/databases/ai-studio-android-mikasaai-b6f815ca-b687-4a4a-9d17-7cc3cab8136b/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email_verified == true &&
-         request.auth.token.email == 'devineitachi6@gmail.com')
-      );
+    // Cloud Storage rules can read only the default Firestore database.
+    // This app's RBAC collection lives in a named database, so uploads are
+    // restricted to the verified project-owner account until admin custom
+    // claims are provisioned by a trusted backend.
+    function isAdminUploader() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'devineitachi6@gmail.com';
     }
 
     match /characters/{characterId}/{assetType} {
       allow read: if isSignedIn();
 
-      allow create, update: if isAdmin() && (
+      allow create, update: if isAdminUploader() && (
         (assetType == 'avatar' &&
           request.resource.size <= 5 * 1024 * 1024 &&
           request.resource.contentType.matches('image/.*')) ||
@@ -28,7 +30,7 @@ service firebase.storage {
           request.resource.contentType.matches('audio/.*'))
       );
 
-      allow delete: if isAdmin();
+      allow delete: if isAdminUploader();
     }
 
     match /{allPaths=**} {

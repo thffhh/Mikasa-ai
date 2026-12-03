@@ -9,7 +9,8 @@
   - Verified against the Firestore Emulator (5/5 security unit tests passing) and deployed to live Firestore.
 
 ## 2. AI & Secret Hygiene
-- **Zero Hardcoded Secrets**: No API keys exist in source files, `.env.example`, or `BuildConfig`. Gemini requests route exclusively through Firebase AI Logic (`Firebase.ai`) protected by Firebase App Check.
+- **Zero Hardcoded Secrets**: No API keys exist in source files, `.env.example`, or `BuildConfig`. Gemini requests route through Firebase AI Logic (`Firebase.ai`) protected by Firebase App Check.
+- The locally stored optional Gemini key in `mikasa_prefs.xml` is excluded from Android cloud backup and device-to-device transfer rules.
 - **Explicit User Confirmation Gate**: External actions (`launch_native_app`, `send_sms_intent`, `set_alarm_intent`) always display `ConfirmationActionDialog` before executing any Android `Intent`, and every execution/cancellation is recorded in `/actionLogs`.
 
 ## 3. Google Play Policy & Least-Privilege Permissions

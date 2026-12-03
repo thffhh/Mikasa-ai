@@ -49,9 +49,17 @@ object ScreenContextStore {
     fun goBack(): Boolean = activeService?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true
     fun scrollForward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
     fun scrollBackward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
-    fun clickVisibleControl(label: String): Boolean = activeService?.clickVisibleControl(label) == true
+    private fun hasFreshScreenContext(): Boolean {
+        val current = _snapshot.value
+        return current.connected && current.text.isNotBlank() && current.updatedAt > 0L &&
+            System.currentTimeMillis() - current.updatedAt <= 60_000L
+    }
+
+    fun clickVisibleControl(label: String): Boolean =
+        hasFreshScreenContext() && activeService?.clickVisibleControl(label) == true
+
     fun setTextInVisibleField(label: String, text: String): Boolean =
-        activeService?.setTextInVisibleField(label, text) == true
+        hasFreshScreenContext() && activeService?.setTextInVisibleField(label, text) == true
 
     private const val MAX_CAPTURE_CHARS = 6000
 }
@@ -138,7 +146,7 @@ class MikasaAccessibilityService : AccessibilityService() {
                     node.hintText?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
                 }
             }
-            if (labels.any { it.equals(label, ignoreCase = true) || it.contains(label, ignoreCase = true) }) {
+            if (labels.any { it.equals(label, ignoreCase = true) }) {
                 matches.add(node)
             }
         }

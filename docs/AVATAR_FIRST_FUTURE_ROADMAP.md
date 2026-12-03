@@ -4,13 +4,13 @@
 
 ## Companion presentation
 
-- Show Mikasa/Eren as energy-circle companion visual only.
-- Crop the portrait to a clean circle; do not put it inside a 3D viewport, animated frame, orbital HUD, or placeholder card.
-- If an avatar image is unavailable, show a simple circular initials fallback.
-- Keep companion name, short status (Ready / Listening / Speaking / Thinking), and a simple switch between Mikasa and Eren.
-- The floating companion control is a static circular avatar with a small status dot. No idle pulse or glow animation.
-- Avatar images should be compressed, cached, and loaded asynchronously. Do not download GLB files or initialize a 3D renderer in the normal app flow.
-- Keep the profile image configurable by the owner/admin. No voice cloning or identity impersonation.
+- Show only an abstract energy circle for Mikasa and Eren. Never show a portrait, avatar, profile photo, initials, or character image.
+- The energy circle is the primary companion visual, not a picture inside a circle.
+- Use Mikasa's crimson/pink energy palette and Eren's blue/cyan energy palette.
+- Reflect Ready, Listening, Thinking, Speaking, and error states through restrained color/intensity changes.
+- Keep the floating energy circle static in low-power contexts; animate only the main visible companion orb and pause it when the screen is not visible.
+- No GLB downloads, 3D renderer, Blender pipeline, character animation, or wardrobe in the active product.
+- Keep the companion name, female/male persona identity, voice profile, and switcher. No voice cloning or identity impersonation.
 
 ## Product priority: build the useful assistant, not the animated character
 

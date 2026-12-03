@@ -563,6 +563,28 @@ class MikasaViewModel(
                 )
                 "Prepared an audio call invitation. Confirm before sending."
             }
+            "respond_ai_request" -> {
+                val requestType = cmd.targetAppOrQuery.trim().lowercase()
+                val decision = cmd.messageBody.trim().lowercase()
+                if (requestType !in listOf("call", "message") || decision !in listOf("accept", "reject")) {
+                    return "Say accept or reject, and specify whether you mean the latest call or message request."
+                }
+                val accept = decision == "accept"
+                val result = if (requestType == "call") {
+                    aiCommunicationRepository.respondToLatestPendingCall(accept)
+                } else {
+                    aiCommunicationRepository.respondToLatestPendingMessage(accept)
+                }
+                result.onSuccess { changed ->
+                    val decisionText = if (accept) "accepted" else "rejected"
+                    _statusBanner.value = if (changed) "Latest incoming AI $requestType request $decisionText." else "There is no pending incoming AI $requestType request."
+                    repository.logDeviceAction(companion.id, rawInput, "respond_ai_request", if (changed) "EXECUTED" else "NO_OP", _statusBanner.value.orEmpty())
+                }.onFailure { error ->
+                    _statusBanner.value = error.localizedMessage ?: "Could not update the incoming AI request."
+                    repository.logDeviceAction(companion.id, rawInput, "respond_ai_request", "FAILED", _statusBanner.value.orEmpty())
+                }
+                if (result.isSuccess) _statusBanner.value.orEmpty() else "Could not update the request."
+            }
             "draft_sms" -> {
                 _pendingAction.value = PendingConfirmationAction(
                     toolName = "send_sms_intent",

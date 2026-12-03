@@ -918,23 +918,17 @@ class MikasaViewModel(
             try {
                 val descriptor = appContext.contentResolver.openFileDescriptor(uri, "r")
                 val fileSize = descriptor?.use { it.statSize } ?: -1L
-                val sizeLimit = when (assetType) {
-                    "avatar" -> 5L * 1024L * 1024L
-                    "model" -> 20L * 1024L * 1024L
-                    "voice" -> 15L * 1024L * 1024L
-                    else -> 0L
+                if (assetType != "voice") {
+                    _statusBanner.value = "Only voice sample uploads are supported for companion profiles."
+                    return@launch
                 }
+                val sizeLimit = 15L * 1024L * 1024L
                 if (fileSize > sizeLimit && fileSize >= 0L) {
                     _statusBanner.value = "File is too large. Limit: ${sizeLimit / (1024L * 1024L)} MB."
                     return@launch
                 }
                 val detectedType = appContext.contentResolver.getType(uri)
-                val contentType = detectedType ?: when (assetType) {
-                    "avatar" -> "image/jpeg"
-                    "model" -> "model/gltf-binary"
-                    "voice" -> "audio/mpeg"
-                    else -> "application/octet-stream"
-                }
+                val contentType = detectedType ?: "audio/mpeg"
                 val result = repository.uploadCharacterAsset(characterId, assetType, uri, contentType)
                 result.onSuccess { url ->
                     _statusBanner.value = "Companion ${assetType} asset uploaded. Save the character profile to publish its URL."

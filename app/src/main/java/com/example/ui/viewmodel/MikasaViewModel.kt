@@ -500,6 +500,32 @@ class MikasaViewModel(
                     "No installed app matching '${cmd.targetAppOrQuery}' was visible to PackageManager."
                 }
             }
+            "tap_screen_control" -> {
+                val label = cmd.targetAppOrQuery.trim()
+                if (label.isBlank()) return "Tell me the exact visible button or control label first."
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "tap_screen_control",
+                    title = "Tap '$label' on the current screen?",
+                    description = "Mikasa will click one uniquely matching visible control in the active app. If there are zero or multiple matches, nothing will be clicked.",
+                    targetLabel = label,
+                    payload = mapOf("label" to label, "rawCommand" to rawInput)
+                )
+                "Prepared a screen-control action. Waiting for your confirmation."
+            }
+            "type_screen_text" -> {
+                val fieldLabel = cmd.targetAppOrQuery.trim()
+                if (fieldLabel.isBlank() || cmd.messageBody.isBlank()) {
+                    return "Tell me the visible field label and the text to enter."
+                }
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "type_screen_text",
+                    title = "Enter text into '$fieldLabel'?",
+                    description = "Text: ${cmd.messageBody}\nMikasa will fill one uniquely matching, non-password field only. It will NOT press Send or Submit.",
+                    targetLabel = fieldLabel,
+                    payload = mapOf("fieldLabel" to fieldLabel, "text" to cmd.messageBody, "rawCommand" to rawInput)
+                )
+                "Prepared a text-entry action. Waiting for your confirmation."
+            }
             "draft_sms" -> {
                 _pendingAction.value = PendingConfirmationAction(
                     toolName = "send_sms_intent",
@@ -547,6 +573,23 @@ class MikasaViewModel(
                     )
                     val status = if (ok) "EXECUTED" else "FAILED"
                     val msg = if (ok) "Opened verified SMS composer with draft." else "No SMS app available on this device."
+                    repository.logDeviceAction(companion.id, raw, action.toolName, status, msg)
+                    _statusBanner.value = msg
+                }
+                "tap_screen_control" -> {
+                    val ok = ScreenContextStore.clickVisibleControl(action.payload["label"].orEmpty())
+                    val status = if (ok) "EXECUTED" else "FAILED"
+                    val msg = if (ok) "Clicked the uniquely matching visible control." else "No unique matching visible control was found; nothing was clicked."
+                    repository.logDeviceAction(companion.id, raw, action.toolName, status, msg)
+                    _statusBanner.value = msg
+                }
+                "type_screen_text" -> {
+                    val ok = ScreenContextStore.setTextInVisibleField(
+                        action.payload["fieldLabel"].orEmpty(),
+                        action.payload["text"].orEmpty()
+                    )
+                    val status = if (ok) "EXECUTED" else "FAILED"
+                    val msg = if (ok) "Entered text into the uniquely matching field. No Send/Submit action was triggered." else "No unique matching non-password field was found; no text was entered."
                     repository.logDeviceAction(companion.id, raw, action.toolName, status, msg)
                     _statusBanner.value = msg
                 }

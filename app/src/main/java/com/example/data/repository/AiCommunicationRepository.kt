@@ -4,7 +4,6 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -12,11 +11,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 /**
- * Consent-gated inbox and call-invitation transport for companion-to-companion communication.
- *
- * This class sends text messages and audio-call invitations only. A PENDING/ACCEPTED call
- * invitation is not a live audio connection; real-time media requires a separately implemented
- * WebRTC/signaling and foreground-call lifecycle.
+ * Consent-gated transport for companion-to-companion messages and audio-call invitations.
+ * Accepting an invitation is not a live call until the WebRTC call engine is connected.
  */
 data class AiCommunicationPreferences(
     val userId: String = "",
@@ -92,30 +88,37 @@ class AiCommunicationRepository(
             ?: AiCommunicationPreferences(userId = uid)
     }
 
-    fun observeIncomingMessages(): Flow<List<AiDirectMessage>> {
-        val uid = currentUid()
-        return db.collection("ai_messages")
-            .whereEqualTo("toUid", uid)
+    private fun observeMessages(field: String, uid: String): Flow<List<AiDirectMessage>> =
+        db.collection("ai_messages")
+            .whereEqualTo(field, uid)
             .snapshots()
             .map { snapshot ->
                 snapshot.documents.mapNotNull { doc ->
                     doc.toObject(AiDirectMessage::class.java)?.copy(id = doc.id)
                 }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
-    }
 
-    fun observeIncomingCalls(): Flow<List<AiCallInvitation>> {
-        val uid = currentUid()
-        return db.collection("ai_calls")
-            .whereEqualTo("toUid", uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
+    fun observeIncomingMessages(): Flow<List<AiDirectMessage>> =
+        observeMessages("toUid", currentUid())
+
+    fun observeSentMessages(): Flow<List<AiDirectMessage>> =
+        observeMessages("fromUid", currentUid())
+
+    private fun observeCalls(field: String, uid: String): Flow<List<AiCallInvitation>> =
+        db.collection("ai_calls")
+            .whereEqualTo(field, uid)
             .snapshots()
             .map { snapshot ->
                 snapshot.documents.mapNotNull { doc ->
                     doc.toObject(AiCallInvitation::class.java)?.copy(id = doc.id)
                 }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
-    }
+
+    fun observeIncomingCalls(): Flow<List<AiCallInvitation>> =
+        observeCalls("toUid", currentUid())
+
+    fun observeSentCalls(): Flow<List<AiCallInvitation>> =
+        observeCalls("fromUid", currentUid())
 
     suspend fun sendMessage(
         recipientUid: String,
@@ -148,7 +151,7 @@ class AiCommunicationRepository(
     }
 
     suspend fun respondToMessage(messageId: String, accept: Boolean): Result<Unit> =
-        runCatching {
+        execute {
             require(messageId.isNotBlank())
             db.collection("ai_messages").document(messageId)
                 .update(
@@ -159,11 +162,22 @@ class AiCommunicationRepository(
                 ).await()
         }
 
+    suspend fun markMessageRead(messageId: String): Result<Unit> = execute {
+        require(messageId.isNotBlank())
+        db.collection("ai_messages").document(messageId)
+            .update(
+                mapOf(
+                    "status" to "READ",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+    }
+
     suspend fun requestAudioCall(
         recipientUid: String,
         fromCompanionId: String,
         toCompanionId: String
-    ): Result<String> = runCatching {
+    ): Result<String> = execute {
         val senderUid = currentUid()
         require(recipientUid.isNotBlank() && recipientUid != senderUid) {
             "Choose another signed-in user."
@@ -185,7 +199,7 @@ class AiCommunicationRepository(
     }
 
     suspend fun respondToCall(callId: String, accept: Boolean): Result<Unit> =
-        runCatching {
+        execute {
             require(callId.isNotBlank())
             db.collection("ai_calls").document(callId)
                 .update(
@@ -196,7 +210,7 @@ class AiCommunicationRepository(
                 ).await()
         }
 
-    suspend fun cancelCall(callId: String): Result<Unit> = runCatching {
+    suspend fun cancelCall(callId: String): Result<Unit> = execute {
         require(callId.isNotBlank())
         db.collection("ai_calls").document(callId)
             .update(

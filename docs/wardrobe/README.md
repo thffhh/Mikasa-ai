@@ -6,7 +6,12 @@
 - `catalog.json` records compatible characters, categories, fit profile and safe-import requirements.
 - CI generates GLBs as artifacts; the assets are authored procedurally and do not download third-party meshes.
 
-## Runtime contract
+## Runtime integration in Character Studio
+- Character Studio exposes Scout Uniform, Night Casual and Original Outfit controls when the bundled GLBs are present.
+- The Three.js viewer loads an outfit GLB through AndroidX WebViewAssetLoader, maps outfit bones to the active companion bones by exact name, and rebinds each skinned mesh to the character skeleton. Existing character animation clips continue driving the shared bones.
+- Switching outfits removes the previous garment group and disposes its mesh geometry/materials. Only one outfit is active at a time to bound memory on Android 11.
+
+## Runtime contract for future imports
 1. Build a bone-name map from the active companion GLB.
 2. Load an outfit GLB, validate required bone names and skinned meshes.
 3. Rebind outfit SkinnedMeshes to the active companion skeleton by bone name and bind matrices; preserve the character's animation mixer.

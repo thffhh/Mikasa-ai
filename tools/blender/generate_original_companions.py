@@ -117,14 +117,12 @@ def curve_line(name, points, bevel, mat, armature, bone):
     obj = bpy.data.objects.new(name, curve)
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(mat)
-    obj.parent = armature
-    mod = obj.modifiers.new("CompanionRig", "ARMATURE")
-    mod.object = armature
-    group = obj.vertex_groups.new(name=bone)
-    # Curve objects are parented to the head bone; Blender exports the transform.
-    obj.parent_type = "BONE"
-    obj.parent_bone = bone
-    return obj
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    obj = bpy.context.object
+    obj.name = name
+    return add_weighted(obj, armature, bone, mat)
 
 def build_rig():
     arm_data = bpy.data.armatures.new("CompanionSkeleton")

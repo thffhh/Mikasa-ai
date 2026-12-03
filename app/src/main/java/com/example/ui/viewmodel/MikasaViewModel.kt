@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -904,6 +905,46 @@ class MikasaViewModel(
     }
 
     // --- ADMIN CONTROL CENTER ---
+    fun adminUploadCharacterAsset(
+        characterId: String,
+        assetType: String,
+        uri: Uri,
+        onUploaded: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val descriptor = appContext.contentResolver.openFileDescriptor(uri, "r")
+                val fileSize = descriptor?.use { it.statSize } ?: -1L
+                val sizeLimit = when (assetType) {
+                    "avatar" -> 5L * 1024L * 1024L
+                    "model" -> 20L * 1024L * 1024L
+                    "voice" -> 15L * 1024L * 1024L
+                    else -> 0L
+                }
+                if (fileSize > sizeLimit && fileSize >= 0L) {
+                    _statusBanner.value = "File is too large. Limit: ${sizeLimit / (1024L * 1024L)} MB."
+                    return@launch
+                }
+                val detectedType = appContext.contentResolver.getType(uri)
+                val contentType = detectedType ?: when (assetType) {
+                    "avatar" -> "image/jpeg"
+                    "model" -> "model/gltf-binary"
+                    "voice" -> "audio/mpeg"
+                    else -> "application/octet-stream"
+                }
+                val result = repository.uploadCharacterAsset(characterId, assetType, uri, contentType)
+                result.onSuccess { url ->
+                    _statusBanner.value = "Companion ${assetType} asset uploaded. Save the character profile to publish its URL."
+                    onUploaded(url)
+                }.onFailure { error ->
+                    _statusBanner.value = error.localizedMessage ?: "Companion asset upload failed."
+                }
+            } catch (e: Exception) {
+                _statusBanner.value = e.localizedMessage ?: "Unable to read the selected asset."
+            }
+        }
+    }
+
     fun adminSaveCharacter(character: CharacterProfile) {
         viewModelScope.launch {
             val res = repository.saveCharacterProfile(character)

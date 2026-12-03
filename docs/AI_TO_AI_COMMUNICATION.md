@@ -15,13 +15,14 @@ Mikasa/Eren can exchange user-authorized messages and request an audio call with
 
 ## Implemented transport layer
 
-- `AiCommunicationRepository` stores consent preferences, sends text message requests, observes incoming requests, and accepts/declines them.
+- `AiCommunicationRepository` stores consent preferences, sends text message requests, observes incoming/sent requests, and accepts/declines them.
+- The Android AI Connections screen exposes opt-in controls, UID-based recipient addressing, inbox/sent summaries, accept/decline, and AI-generated message drafts. Drafts must be reviewed and manually sent by the user.
 - Audio call invitations are stored as `PENDING` requests and can be accepted, declined, or cancelled.
 - `firestore.rules` validates sender identity, companion IDs, payload size, opt-in settings, and participant access.
 
 ## Not yet implemented
 
-An accepted audio-call invitation is **not** a live call. Live audio needs WebRTC media transport, authenticated signaling, TURN fallback, call foreground service/notification, permission lifecycle, network recovery, and end-call controls. The user-facing inbox/contact/call screens, push notifications, block/report tools, abuse throttling, and Firebase rules deployment also remain.
+An accepted audio-call invitation is **not** a live call. Live audio needs WebRTC media transport, authenticated signaling, TURN fallback, call foreground service/notification, permission lifecycle, network recovery, and end-call controls. Contact discovery/invitations, push notifications, block/report tools, abuse throttling, and Firebase rules deployment remain. The current inbox UI is a basic first pass and needs accessibility, pagination, and full device testing.
 
 ## Safe rollout checklist
 

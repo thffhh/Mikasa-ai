@@ -385,7 +385,7 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow get: if isValidId(characterId) && isSignedIn();
       allow create: if isValidId(characterId) && isAdmin() &&
-                       incoming().keys().hasAll(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'idleAnimationName', 'speakingAnimationName', 'listeningAnimationName', 'thinkingAnimationName', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'voiceAssetUrl', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'idleAnimationName', 'speakingAnimationName', 'listeningAnimationName', 'thinkingAnimationName', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
                        isValidCharacter(incoming());
       allow update: if isValidId(characterId) && isAdmin() &&

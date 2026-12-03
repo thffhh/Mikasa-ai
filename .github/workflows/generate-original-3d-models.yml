@@ -22,8 +22,8 @@ jobs:
 
       - name: Install Blender
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo timeout 300s apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=30
+          sudo timeout 600s apt-get install -y blender python3-numpy
           blender --version
 
       - name: Generate original rigged companion prototypes

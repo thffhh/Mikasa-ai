@@ -62,7 +62,9 @@ class SecureSecretStore(context: Context) {
     fun migrateLegacyApiKey() {
         val legacyPreferences = appContext.getSharedPreferences("mikasa_prefs", Context.MODE_PRIVATE)
         val legacyValue = legacyPreferences.getString("custom_gemini_api_key", null)
-        if (!legacyValue.isNullOrBlank() && get("gemini_api_key").isNullOrBlank()) {
+        if (!get("gemini_api_key").isNullOrBlank()) {
+            legacyPreferences.edit().remove("custom_gemini_api_key").apply()
+        } else if (!legacyValue.isNullOrBlank()) {
             runCatching { put("gemini_api_key", legacyValue) }
                 .onSuccess {
                     legacyPreferences.edit().remove("custom_gemini_api_key").apply()

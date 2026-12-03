@@ -423,19 +423,9 @@ fun CompanionAvatarStage(
             }
 
             Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(CircleShape)
-                    .border(2.5.dp, baseAccent, CircleShape)
+                modifier = Modifier.size(size),
+                contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(
-                        id = if (isEren) R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                    ),
-                    contentDescription = "${companion.name} avatar fallback",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
                 if (companion.avatarModelUrl.startsWith("https://", ignoreCase = true)) {
                     CompanionModelViewer(
                         modelUrl = companion.avatarModelUrl,
@@ -443,12 +433,11 @@ fun CompanionAvatarStage(
                         animationName = activeAnimationName,
                         modifier = Modifier.fillMaxSize()
                     )
-                } else if (companion.avatarImageUrl.startsWith("https://", ignoreCase = true)) {
-                    AsyncImage(
-                        model = companion.avatarImageUrl,
-                        contentDescription = "${companion.name} avatar portrait",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                } else {
+                    Text(
+                        text = "3D model pending",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }

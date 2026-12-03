@@ -169,11 +169,12 @@ class MikasaAccessibilityService : AccessibilityService() {
             var target: AccessibilityNodeInfo? = node
             var parentDepth = 0
             while (target != null && parentDepth < MAX_CLICKABLE_ANCESTORS) {
-                if (target.isClickable && !target.isPassword) {
-                    if (matches.none { it == target }) matches.add(target)
+                val current = target
+                if (current.isClickable && !current.isPassword) {
+                    if (matches.none { it == current }) matches.add(current)
                     break
                 }
-                target = target.parent
+                target = current.parent
                 parentDepth++
             }
         }

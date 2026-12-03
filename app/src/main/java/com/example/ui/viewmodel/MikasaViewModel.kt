@@ -31,6 +31,7 @@ import com.example.data.model.WindowType
 import com.example.data.model.WorkspaceApp
 import com.example.data.model.WorkspaceWindow
 import com.example.data.security.SecureSecretStore
+import com.example.data.repository.AiCommunicationRepository
 import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
 import com.example.device.ScreenContextStore
@@ -88,6 +89,7 @@ class MikasaViewModel(
 ) : ViewModel() {
 
     val voiceEngine = VoiceEngine(appContext)
+    private val aiCommunicationRepository by lazy { AiCommunicationRepository(appContext) }
     private val secureSecretStore by lazy { SecureSecretStore(appContext).also { it.migrateLegacyApiKey() } }
 
     private fun <T> Flow<T>.toUiStateFlow(): StateFlow<UiState<T>> =
@@ -535,6 +537,32 @@ class MikasaViewModel(
                 )
                 "Prepared a text-entry action. Waiting for your confirmation."
             }
+            "send_ai_message" -> {
+                if (cmd.recipient.isBlank() || cmd.messageBody.isBlank()) {
+                    return "Tell me the recipient account UID and the message text."
+                }
+                val targetCompanion = if (cmd.companionTarget.equals("eren", true)) "eren" else "mikasa"
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "send_ai_message",
+                    title = "Send AI message request?",
+                    description = "Recipient account: ${cmd.recipient}\\nTo: $targetCompanion\\nMessage: ${cmd.messageBody}",
+                    targetLabel = cmd.recipient,
+                    payload = mapOf("recipientUid" to cmd.recipient, "recipientCompanionId" to targetCompanion, "body" to cmd.messageBody, "rawCommand" to rawInput)
+                )
+                "Prepared a direct AI message. Review and confirm before it is sent."
+            }
+            "request_ai_call" -> {
+                if (cmd.recipient.isBlank()) return "Tell me the recipient account UID first."
+                val targetCompanion = if (cmd.companionTarget.equals("eren", true)) "eren" else "mikasa"
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "request_ai_call",
+                    title = "Request an AI audio call?",
+                    description = "Recipient account: ${cmd.recipient}\\nTo: $targetCompanion\\nThe other user must accept. This sends an invitation, not an active call.",
+                    targetLabel = cmd.recipient,
+                    payload = mapOf("recipientUid" to cmd.recipient, "recipientCompanionId" to targetCompanion, "rawCommand" to rawInput)
+                )
+                "Prepared an audio call invitation. Confirm before sending."
+            }
             "draft_sms" -> {
                 _pendingAction.value = PendingConfirmationAction(
                     toolName = "send_sms_intent",
@@ -566,6 +594,33 @@ class MikasaViewModel(
         viewModelScope.launch {
             val raw = action.payload["rawCommand"] ?: action.title
             when (action.toolName) {
+                "send_ai_message" -> {
+                    aiCommunicationRepository.sendMessage(
+                        recipientUid = action.payload["recipientUid"].orEmpty(),
+                        fromCompanionId = companion.id,
+                        toCompanionId = action.payload["recipientCompanionId"].orEmpty(),
+                        body = action.payload["body"].orEmpty()
+                    ).onSuccess {
+                        _statusBanner.value = "AI message request sent. The recipient must accept it."
+                        repository.logDeviceAction(companion.id, raw, action.toolName, "EXECUTED", "AI message request sent.")
+                    }.onFailure { error ->
+                        _statusBanner.value = error.localizedMessage ?: "Could not send AI message request."
+                        repository.logDeviceAction(companion.id, raw, action.toolName, "FAILED", error.localizedMessage ?: "Send failed")
+                    }
+                }
+                "request_ai_call" -> {
+                    aiCommunicationRepository.requestAudioCall(
+                        recipientUid = action.payload["recipientUid"].orEmpty(),
+                        fromCompanionId = companion.id,
+                        toCompanionId = action.payload["recipientCompanionId"].orEmpty()
+                    ).onSuccess {
+                        _statusBanner.value = "Audio call invitation sent. The recipient must accept; live audio is not connected yet."
+                        repository.logDeviceAction(companion.id, raw, action.toolName, "EXECUTED", "AI audio call invitation sent.")
+                    }.onFailure { error ->
+                        _statusBanner.value = error.localizedMessage ?: "Could not send call invitation."
+                        repository.logDeviceAction(companion.id, raw, action.toolName, "FAILED", error.localizedMessage ?: "Call invitation failed")
+                    }
+                }
                 "launch_native_app" -> {
                     val pkg = action.payload["packageName"].orEmpty()
                     val ok = AppDiscoveryEngine.launchNativeApp(context, pkg)

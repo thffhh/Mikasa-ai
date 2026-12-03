@@ -41,8 +41,7 @@ import kotlinx.coroutines.tasks.await
 
 class WorkspaceRepository(
     private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth,
-    private val storage: FirebaseStorage = FirebaseStorage.getInstance()
+    private val auth: FirebaseAuth = Firebase.auth
 ) {
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -892,7 +891,7 @@ class WorkspaceRepository(
             val metadata = StorageMetadata.Builder()
                 .setContentType(safeContentType)
                 .build()
-            val ref = storage.reference.child("characters/$characterId/$normalizedType")
+            val ref = FirebaseStorage.getInstance().reference.child("characters/$characterId/$normalizedType")
             ref.putFile(uri, metadata).await()
             Result.success(ref.downloadUrl.await().toString())
         } catch (e: CancellationException) {

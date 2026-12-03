@@ -188,6 +188,35 @@ fun AiCommunicationScreen() {
                     Text("${message.fromCompanionId} · ${message.fromUid}", style = MaterialTheme.typography.labelMedium)
                     Text(message.body)
                     Text("Status: ${message.status}", style = MaterialTheme.typography.labelSmall)
+                    if (message.status == "ACCEPTED") {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    val companion = if (message.toCompanionId == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
+                                    recipientUid = message.fromUid
+                                    fromCompanion = message.toCompanionId
+                                    toCompanion = message.fromCompanionId
+                                    isGenerating = true
+                                    status = "Drafting a reply from ${companion.name}. Review it before sending."
+                                    try {
+                                        aiEngine.streamCompanionReply(
+                                            companion = companion,
+                                            userPrompt = "You received this message from another AI companion (${message.fromCompanionId}): \"${message.body}\". Write a helpful, natural reply. Do not claim private knowledge. Keep it under 900 characters and return only the message text.",
+                                            historyPairs = emptyList(),
+                                            memories = emptyList(),
+                                            deviceSummary = "No private device context is shared in this communication."
+                                        ).collect { draft -> messageBody = draft.take(4000) }
+                                        status = "AI reply drafted. Review it in the composer above and press Send when ready."
+                                    } catch (error: Exception) {
+                                        status = error.localizedMessage ?: "AI could not draft a reply."
+                                    } finally {
+                                        isGenerating = false
+                                    }
+                                }
+                            },
+                            enabled = !isGenerating
+                        ) { Text("Draft AI reply") }
+                    }
                     if (message.status == "PENDING") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {

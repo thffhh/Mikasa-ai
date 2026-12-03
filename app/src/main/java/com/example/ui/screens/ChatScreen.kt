@@ -335,15 +335,13 @@ fun ChatScreen(viewModel: MikasaViewModel) {
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         if (!isUser) {
-                                            Image(
-                                                painter = painterResource(
-                                                    id = if (msg.companionId == "eren") R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                                                ),
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .size(18.dp)
-                                                    .clip(CircleShape)
+                                            com.example.ui.components.EnergyCircle(
+                                                companionId = msg.companionId,
+                                                emotion = com.example.data.model.CompanionEmotion.NEUTRAL,
+                                                isSpeaking = false,
+                                                isListening = false,
+                                                size = 18.dp,
+                                                animate = false
                                             )
                                         }
                                         Text(

@@ -227,11 +227,10 @@ def anime_head_mesh(name, mat, armature):
     bpy.context.collection.objects.link(obj)
     for poly in mesh.polygons:
         poly.use_smooth = True
-    # Subtle subdivision smooths the quad-ring silhouette without an extreme polygon count.
-    sub = obj.modifiers.new("FaceSurfaceSubdivision", "SUBSURF")
-    sub.levels = 1
-    sub.render_levels = 1
-    # Keep the mesh object unwrapped so facial shape keys can be authored before armature binding.
+    # The quad rings are deliberately dense enough for a smooth silhouette. Do not leave a
+    # Subdivision modifier on this mesh: Blender's glTF exporter cannot reliably preserve
+    # shape keys when export_apply evaluates a modifier stack. Facial morphs are a release gate.
+    # Keep the mesh unwrapped so facial shape keys can be authored before armature binding.
     return obj
 
 def build_character(name, palette):
@@ -475,6 +474,49 @@ def build_character(name, palette):
         (1, {"head": (0, 0, 0), "chest": (0, 0, 0)}),
         (48, {"head": (0.22, 0, 0.10), "chest": (0.04, 0, 0)})
     ])
+    # Additional game-style companion gestures: small readable movements rather than
+    # exaggerated single-bone rotations. Runtime can blend these with Idle_Breathing.
+    add_action(arm, "LookAround", [
+        (1, {"head": (0, 0, 0), "neck": (0, 0, 0)}),
+        (12, {"head": (0, 0.18, 0), "neck": (0, 0.05, 0)}),
+        (24, {"head": (0, -0.20, 0), "neck": (0, -0.05, 0)}),
+        (36, {"head": (0, 0.10, 0), "neck": (0, 0.025, 0)}),
+        (48, {"head": (0, 0, 0), "neck": (0, 0, 0)})
+    ])
+    add_action(arm, "Confident", [
+        (1, {"chest": (0, 0, 0), "head": (0, 0, 0)}),
+        (16, {"chest": (-0.045, 0, 0), "head": (-0.035, 0, 0)}),
+        (32, {"chest": (-0.035, 0, 0), "head": (-0.025, 0, 0)}),
+        (48, {"chest": (0, 0, 0), "head": (0, 0, 0)})
+    ])
+    add_action(arm, "Concerned", [
+        (1, {"head": (0, 0, 0), "chest": (0, 0, 0)}),
+        (18, {"head": (0.09, 0.035, 0), "chest": (0.025, 0, 0)}),
+        (36, {"head": (0.07, 0.02, 0), "chest": (0.015, 0, 0)}),
+        (48, {"head": (0, 0, 0), "chest": (0, 0, 0)})
+    ])
+    add_action(arm, "Explain", [
+        (1, {"upper_arm.R": (0, 0, 0), "forearm.R": (0, 0, 0), "head": (0, 0, 0)}),
+        (14, {"upper_arm.R": (0, 0, 0.42), "forearm.R": (0, 0, -0.25), "head": (-0.025, 0, 0)}),
+        (28, {"upper_arm.R": (0, 0, 0.18), "forearm.R": (0, 0, -0.48), "head": (0.02, 0, 0)}),
+        (40, {"upper_arm.R": (0, 0, 0.35), "forearm.R": (0, 0, -0.20), "head": (0, 0, 0)}),
+        (48, {"upper_arm.R": (0, 0, 0), "forearm.R": (0, 0, 0), "head": (0, 0, 0)})
+    ])
+    add_action(arm, "Laugh", [
+        (1, {"head": (0, 0, 0), "chest": (0, 0, 0)}),
+        (10, {"head": (-0.07, 0, 0), "chest": (-0.035, 0, 0)}),
+        (20, {"head": (0.035, 0, 0), "chest": (-0.015, 0, 0)}),
+        (30, {"head": (-0.06, 0, 0), "chest": (-0.03, 0, 0)}),
+        (40, {"head": (0.02, 0, 0), "chest": (-0.01, 0, 0)}),
+        (48, {"head": (0, 0, 0), "chest": (0, 0, 0)})
+    ])
+    add_action(arm, "Attention", [
+        (1, {"head": (0, 0, 0), "neck": (0, 0, 0)}),
+        (12, {"head": (-0.025, 0, 0), "neck": (-0.015, 0, 0)}),
+        (24, {"head": (0.015, 0, 0), "neck": (0.01, 0, 0)}),
+        (36, {"head": (-0.01, 0, 0), "neck": (0, 0, 0)}),
+        (48, {"head": (0, 0, 0), "neck": (0, 0, 0)})
+    ])
 
     # Set render and export configuration.
     engine_ids = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
@@ -503,7 +545,9 @@ def build_character(name, palette):
         export_skins=True,
         export_morph=True,
         export_nla_strips=True,
-        export_apply=True,
+        # Preserve facial shape keys as glTF morph targets. Applying the modifier stack here
+        # previously stripped every morph target from the exported GLB.
+        export_apply=False,
         export_materials="EXPORT",
         export_cameras=False,
         export_lights=False

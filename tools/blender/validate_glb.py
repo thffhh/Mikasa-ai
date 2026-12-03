@@ -8,6 +8,7 @@ from pathlib import Path
 REQUIRED_CLIPS = {
     "Idle_Breathing", "Listening", "Thinking", "Speaking",
     "Happy", "Sad", "Surprised", "Wave", "Nod", "Walk", "Sleep",
+    "LookAround", "Confident", "Concerned", "Explain", "Laugh", "Attention",
 }
 
 def read_glb(path: Path):
@@ -58,8 +59,8 @@ def validate(path: Path):
         errors.append("no glTF skin/skeleton was exported")
     if not skinned:
         errors.append("no mesh primitive has JOINTS_0 and WEIGHTS_0")
-    if morph_count < 4:
-        errors.append(f"expected facial morph targets; found maximum {morph_count}")
+    if morph_count < 8:
+        errors.append(f"expected all 8 facial morph targets; found maximum {morph_count}")
     if not {"head", "eye.L", "eye.R"}.issubset(nodes):
         errors.append("head and independently rigged eye bones are required")
     missing = REQUIRED_CLIPS - animations

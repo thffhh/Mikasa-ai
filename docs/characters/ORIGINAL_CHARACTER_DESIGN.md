@@ -26,10 +26,15 @@ This is the approved visual direction for the original Mikasa and Eren companion
 
 ## Runtime and animation targets
 - Both are full-body rigged GLB assets, not portraits or image planes.
-- Required states: Idle_Breathing, Listening, Thinking, Speaking, Happy, Sad, Surprised, Wave, Nod, Walk, Sleep.
+- Required states: Idle_Breathing, Listening, Thinking, Speaking, Happy, Sad, Surprised, Wave, Nod, Walk, Sleep, LookAround, Confident, Concerned, Explain, Laugh, Attention.
+- Runtime should layer idle breathing under short gestures, blend transitions, use eye/head aim constraints, and avoid abrupt pose snaps. Gesture timing should be authored and reviewed in Blender, not approximated only by UI transforms.
+- Facial morph targets must survive GLB export. Export with morph support enabled and modifier application disabled for the shape-key head mesh; the automated validator rejects assets missing any of the eight authored facial targets.
 - Facial morphs: Blink_L, Blink_R, Smile, Frown, JawOpen, Viseme_A, Viseme_O, Viseme_E. Expand the viseme set as the speech pipeline is refined.
 - Attention behavior uses eye/head bones and works without camera permission. Camera-based gaze features remain opt-in and off by default.
 - Wardrobe changes must visibly alter the 3D character. Only validated, rig-compatible original clothing assets can be published.
 
 ## Production quality gate
-The current procedural generator creates genuine 3D prototype meshes, armature, facial morphs and animation clips. It is not yet equivalent to a hand-sculpted studio hero model. Before calling the characters release-ready, visually inspect front/side/back, refine topology and deformation, verify eye alignment and facial shapes, review every animation, validate wardrobe fit, and test frame pacing/memory on the target Android 11 phone. Keep the editable Blender source and a generated-asset manifest with each build.
+The current procedural generator creates genuine 3D prototype meshes, armature, facial morphs and animation clips. It is not yet equivalent to a hand-sculpted studio hero model. Before calling the characters release-ready, visually inspect front/side/back and silhouette at gameplay camera distance; refine topology, UVs, PBR roughness/metalness, hair cards/strands, cloth layering and deformation; verify eye alignment and facial shapes; review every animation in Blender's action/NLA editor; validate wardrobe fit; and test frame pacing, draw calls, texture memory and thermal behavior on the target Android 11 phone. A game-quality milestone also needs reviewed weight painting, corrective shapes, secondary hair/cloth motion, foot locking, clean animation transitions and facial performance capture or hand-authored viseme timing. Keep the editable Blender source and a generated-asset manifest with each build.
+
+## Quality honesty
+The automated models are original, rigged, animated prototypes. They are not yet AAA or finished console-game hero characters. The pipeline changes here protect morph targets and broaden the gesture library; they do not replace the later hand-sculpting, retopology, detailed texturing, deformation review, cloth/hair simulation and frame-by-frame animation polish needed for a true game-quality result.

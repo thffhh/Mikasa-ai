@@ -18,19 +18,19 @@ This plan tracks the integrated product upgrade. It is intentionally test-gated:
 |---|---|---|---|
 | 1. Foundation & security | Build stability, Android compatibility, auth/data boundaries, secret handling | CI build passes; permissions are opt-in; secrets are not stored in public/shared config | Existing foundation; continue auditing |
 | 2. Screen & phone assistant | Accessibility screen context, confirmation-gated visible actions | User enables Accessibility; screen context is temporary; password fields excluded; every action requires confirmation | Merged to main |
-| 3. Voice intelligence | Language selection, speech recognition, TTS, companion voice profiles, interruption and lifecycle handling | Voice permission is explicit; listening/speaking state is accurate; unsupported language/voice reports a useful error; no covert always-on capture | In progress |
-| 4. Internal workspace | In-app browser/windows, Media3 playback, background audio, navigation and session continuity | Media continues only through the media service; WebView navigation is restricted/safe; workspace state survives navigation appropriately | Existing partial implementation; audit and improve |
-| 5. 3D companion | 3D avatar rendering, expression states, lip-sync and asset lifecycle | Low-performance fallback works on Android 11 devices; model assets are size/version checked; no mandatory large download at install | Planned |
-| 6. Admin control center | Model/API configuration, companion profiles, voice/avatar asset management, feature flags and audit | Admin-only writes; secrets remain local or server-side; uploads validate type/size; changes are versioned | Existing partial implementation; expand |
+| 3. Voice intelligence | Language selection, speech recognition, TTS voice discovery/selection, companion voice profiles and lifecycle handling | Voice permission is explicit; installed TTS voices can be selected per companion; recognizer cancellation prevents late results after leaving Live Voice; unsupported voices fall back with a message | Core controls implemented; custom provider, wake-word and continuous conversation remain planned |
+| 4. Internal workspace | In-app browser/windows, Media3 playback, background audio, navigation and session continuity | Media continues only through the media service; WebViews disable file/content access, popups and mixed content; Safe Browsing is enabled where supported | Existing workspace plus WebView hardening; device validation remains |
+| 5. 3D companion | Optional HTTPS GLB viewer, 2D fallback, expression states and lip-sync | GLB renders through Google model-viewer in a restricted WebView; portrait fallback remains visible if the 3D asset fails; no model download is bundled | Optional GLB viewer and image fallback implemented; lip-sync/animation mapping, asset size validation and on-device performance tests remain |
+| 6. Admin control center | Model/API configuration, editable companion profiles, installed TTS voice selection, HTTPS avatar image/GLB URLs, feature flags and audit | Admin-only writes; secrets remain local or server-side; asset URLs are HTTPS-only; profile changes are versioned | Voice/asset configuration and existing-profile editing implemented; direct upload/storage pipeline and custom voice provider remain |
 | 7. Release hardening | Tests, security review, Android 11 device checks, APK and release notes | Debug APK CI succeeds; install/launch tested on target device; permissions and failure states documented | Planned |
 
 ## Immediate implementation sequence
 
 1. Keep Phase 2 merged and treat its latest green CI run as the baseline.
-2. Expand Phase 3: per-companion voice pitch/rate controls, preview, speech lifecycle safety, interruption and language fallback.
+2. Expand Phase 3: installed TTS voice discovery/selection, per-companion pitch/rate, preview, safe recognition cancellation, interruption and language fallback.
 3. Audit Phase 4 WebView and media lifecycle; add safe navigation and session restoration tests.
-4. Add a low-memory 2D fallback before introducing optional 3D model rendering.
-5. Add secure asset upload/configuration to Admin only after storage rules and size/type validation are in place.
+4. Add optional 3D GLB viewing with a built-in 2D portrait fallback; complete lip-sync, animation mapping and low-memory device validation before marking Phase 5 done.
+5. Add a secure direct asset-upload pipeline only after Firebase Storage is enabled and its per-admin size/type rules are deployed; current admin asset configuration accepts HTTPS URLs.
 6. Run the Android CI workflow after each coherent change set; merge only green, reviewable pull requests.
 
 ## Device and platform constraints

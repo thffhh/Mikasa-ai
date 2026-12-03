@@ -65,6 +65,7 @@ class MikasaAiEngine {
                         "draft_sms",
                         "send_ai_message",
                         "request_ai_call",
+                        "respond_ai_request",
                         "create_task",
                         "youtube_search",
                         "github_research",
@@ -190,6 +191,7 @@ class MikasaAiEngine {
                 - draft_sms: prepare an SMS message (put recipient in recipient, text in messageBody)
                 - send_ai_message: send a message request to another MIKASA user (put their exact Firebase Auth UID in recipient, message text in messageBody, and recipient companion id mikasa or eren in companionTarget). The owner must approve before sending.
                 - request_ai_call: request an audio call with another MIKASA user (put their exact Firebase Auth UID in recipient and recipient companion id in companionTarget). This is only an invitation; the other user must accept.
+                - respond_ai_request: accept or reject the latest incoming request (put 'call' or 'message' in targetAppOrQuery and 'accept' or 'reject' in messageBody).
                 - create_task: create a todo task (put task title in targetAppOrQuery)
                 - youtube_search: search YouTube workspace (put query in targetAppOrQuery)
                 - github_research: search GitHub repositories (put query in targetAppOrQuery)

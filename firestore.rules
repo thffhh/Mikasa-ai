@@ -529,7 +529,10 @@ service cloud.firestore {
           request.resource.data.status in ['ACCEPTED', 'DECLINED']) ||
          (resource.data.fromUid == request.auth.uid &&
           resource.data.status == 'PENDING' &&
-          request.resource.data.status == 'CANCELLED')) &&
+          request.resource.data.status == 'CANCELLED') ||
+         ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.status == 'ENDED')) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
         request.resource.data.updatedAt == request.time;
       allow delete: if false;

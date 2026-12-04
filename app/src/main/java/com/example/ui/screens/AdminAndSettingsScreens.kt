@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -120,6 +121,7 @@ fun UniverseHubScreen(
             add(HubDestination("Projects", "Goals & roadmaps", "projects", Icons.Rounded.Layers, CyberViolet))
             add(HubDestination("Tasks", "Goals & task status", "tasks", Icons.Rounded.TaskAlt, AmberSignal))
             add(HubDestination("Reminder Center", "On-device scheduled alerts", "reminders", Icons.Rounded.Alarm, AmberSignal))
+            add(HubDestination("Notifications", "Opt-in app notification digest", "notifications", Icons.Rounded.Notifications, ElectricCyan))
             add(HubDestination("Memories", "Personal AI context", "memories", Icons.Rounded.Psychology, MikasaCrimson))
             add(HubDestination("Settings", "Performance & privacy", "settings", Icons.Rounded.Settings, TextSecondary))
             add(HubDestination("Profile", "Google ID & account", "profile", Icons.Rounded.Person, ElectricCyan))

@@ -135,7 +135,7 @@ class MikasaAiEngine {
             }
             val mediaType = "application/json; charset=utf-8".toMediaType()
             val body = okhttp3.RequestBody.create(mediaType, jsonBody.toString())
-            val modelId = if (modelName.contains("flash")) "gemini-1.5-flash" else "gemini-1.5-pro"
+            val modelId = modelName.ifBlank { "gemini-3.8-flash" }
             val request = Request.Builder()
                 .url("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent")
                 .header("x-goog-api-key", customApiKey)

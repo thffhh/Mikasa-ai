@@ -511,7 +511,7 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                 ReminderCenterScreen()
                             }
                             composable("notifications") {
-                                NotificationIntelligenceScreen()
+                                NotificationIntelligenceScreen(viewModel = viewModel)
                             }
                             composable("wake") {
                                 WakePhraseSettingsScreen()

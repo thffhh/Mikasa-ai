@@ -246,7 +246,7 @@ exports.chatWithOpenAI = onRequest(
     }
 
     const authorization = req.get("Authorization") || "";
-    const match = authorization.match(/^Bearer\\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) {
       res.status(401).json({ error: "Sign in to continue." });
       return;
@@ -340,7 +340,7 @@ exports.chatWithOpenAI = onRequest(
           .flatMap((item) => item.content)
           .filter((item) => item && item.type === "output_text" && typeof item.text === "string")
           .map((item) => item.text)
-          .join("\\n")
+          .join("\n")
         : "";
       if (!text.trim()) {
         res.status(502).json({ error: "OpenAI returned an empty response." });
@@ -391,7 +391,7 @@ exports.adminListUsers = onRequest(
       res.status(405).json({ error: "POST required." });
       return;
     }
-    const match = (req.get("Authorization") || "").match(/^Bearer\\s+(.+)$/i);
+    const match = (req.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
     if (!match) {
       res.status(401).json({ error: "Sign in required." });
       return;

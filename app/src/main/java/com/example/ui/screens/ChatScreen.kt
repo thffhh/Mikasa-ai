@@ -257,6 +257,18 @@ fun ChatScreen(viewModel: MikasaViewModel) {
                 }
             }
 
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.72f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "Privacy notice: text, recent chat context and selected companion memories are sent securely to OpenAI to generate replies. Avoid sharing passwords or highly sensitive information.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+
             // Messages Feed
             LazyColumn(
                 state = listState,

@@ -105,7 +105,15 @@ import com.google.firebase.firestore.Query
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-private data class AdminUserRow(\n    val uid: String,\n    val displayName: String,\n    val email: String,\n    val handle: String,\n    val createdAt: String\n)\n\nprivate data class HubDestination(
+private data class AdminUserRow(
+    val uid: String,
+    val displayName: String,
+    val email: String,
+    val handle: String,
+    val createdAt: String
+)
+
+private data class HubDestination(
     val title: String,
     val subtitle: String,
     val route: String,

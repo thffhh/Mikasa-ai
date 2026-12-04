@@ -855,6 +855,13 @@ class MikasaViewModel(
         }
     }
 
+    // --- PRIVACY & PERSONAL DATA EXPORT ---
+    fun exportPersonalData(onComplete: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(repository.exportPersonalData())
+        }
+    }
+
     // --- MEMORIES, PROJECTS, TASKS ---
     fun addMemory(companionId: String, title: String, content: String, source: String = "Manual") {
         viewModelScope.launch {

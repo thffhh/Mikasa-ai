@@ -518,6 +518,8 @@ service cloud.firestore {
         request.resource.data.toUid != request.auth.uid &&
         request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
         request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
         request.resource.data.body is string &&
         request.resource.data.body.size() >= 1 &&
         request.resource.data.body.size() <= 4000 &&
@@ -549,6 +551,8 @@ service cloud.firestore {
         request.resource.data.toUid != request.auth.uid &&
         request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
         request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
         request.resource.data.callType == 'AUDIO' &&
         request.resource.data.status == 'PENDING' &&
         request.resource.data.createdAt == request.time &&

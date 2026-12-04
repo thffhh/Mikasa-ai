@@ -375,7 +375,7 @@ fun AiCommunicationScreen() {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            "Safety: the recipient must enable the matching option and accept the request. Live audio requires microphone permission and network connectivity. TURN relay and background-call service still need production setup.",
+            "Safety: the recipient must enable the matching option and accept the request. Push alerts carry no private message body. Live audio uses WebRTC; TURN relay and background-call service still need production setup.",
             style = MaterialTheme.typography.bodySmall
         )
     }

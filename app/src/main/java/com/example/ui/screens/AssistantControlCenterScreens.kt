@@ -186,6 +186,10 @@ fun PrivacyCenterScreen(viewModel: MikasaViewModel) {
     val notifications = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     val overlay = Settings.canDrawOverlays(context)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        exportStatus = if (granted) "Notifications enabled." else "Notification permission remains off."
+        refresh++
+    }
     val accessibilityEnabled = remember(refresh) {
         val enabledServices = Settings.Secure.getString(
             context.contentResolver,
@@ -227,6 +231,12 @@ fun PrivacyCenterScreen(viewModel: MikasaViewModel) {
                     PermissionLine("Floating overlay", overlay, "Allows the optional Energy Circle bubble")
                     PermissionLine("Accessibility service", accessibilityEnabled, "Reads visible non-password UI only after you enable it")
                     PermissionLine("Notification access", notificationAccess, "Reads only the apps you selected in Notification Intelligence")
+                    if (!notifications && Build.VERSION.SDK_INT >= 33) {
+                        Button(
+                            onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Enable notification permission") }
+                    }
                     OutlinedButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) { Text("Refresh permission status") }
                 }
             }

@@ -45,6 +45,7 @@ import com.example.ui.theme.MikasaCrimson
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.viewmodel.MikasaViewModel
 
 @Composable
 fun WakePhraseSettingsScreen() {
@@ -165,9 +166,22 @@ fun WakePhraseSettingsScreen() {
 }
 
 @Composable
-fun PrivacyCenterScreen() {
+fun PrivacyCenterScreen(viewModel: MikasaViewModel) {
     val context = LocalContext.current
     var refresh by remember { mutableStateOf(0) }
+    var exportJson by remember { mutableStateOf<String?>(null) }
+    var exportStatus by remember { mutableStateOf("") }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val payload = exportJson
+        if (uri != null && payload != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(payload) }
+                    ?: error("Could not open the selected file destination.")
+            }.onSuccess { exportStatus = "Personal data export saved." }
+                .onFailure { exportStatus = it.localizedMessage ?: "Export failed." }
+        } else if (uri == null) exportStatus = "Export cancelled."
+        exportJson = null
+    }
     val mic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     val notifications = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -224,6 +238,31 @@ fun PrivacyCenterScreen() {
                     OutlinedButton(onClick = { openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("Notification access settings") }
                     OutlinedButton(onClick = { openSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) }, modifier = Modifier.fillMaxWidth()) { Text("Floating overlay permission") }
                     OutlinedButton(onClick = { openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("Manage installed apps") }
+                }
+            }
+            item {
+                GlassCard(accentColor = ElectricCyan) {
+                    Text("YOUR DATA", color = ElectricCyan, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        "Export your profile and your own memories, tasks, projects, workspace items, media history, action logs, library items, conversations and messages as a JSON file. API secrets and tokens are excluded.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = {
+                            exportStatus = "Preparing your personal data export…"
+                            viewModel.exportPersonalData { result ->
+                                result.onSuccess { payload ->
+                                    exportJson = payload
+                                    exportLauncher.launch("mikasa-personal-data.json")
+                                }.onFailure {
+                                    exportStatus = it.localizedMessage ?: "Could not export personal data."
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Export my personal data") }
+                    if (exportStatus.isNotBlank()) Text(exportStatus, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {

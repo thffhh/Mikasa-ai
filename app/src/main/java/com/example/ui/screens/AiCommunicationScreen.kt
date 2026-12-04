@@ -367,11 +367,10 @@ fun AiCommunicationScreen() {
                     Text("${call.fromDisplayName.ifBlank { call.fromHandle.ifBlank { call.fromUid } }} · ${call.fromCompanionId}", style = MaterialTheme.typography.labelMedium)
                     Text("Audio call invitation · ${call.status}")
                     if (call.status == "ACCEPTED") {
-                        Button(onClick = { activeCallId = call.id; activeCallIsCaller = false }) { Text("Open live audio") }
+                        Button(onClick = { activeCallId = call.id; activeCallIsCaller = false }) {
+                            Text("Open live audio")
+                        }
                     }
-                    if (call.status == "ACCEPTED") {
-                    Button(onClick = { activeCallId = call.id; activeCallIsCaller = true }) { Text("Open live audio") }
-                }
                 if (call.status == "PENDING") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
@@ -402,7 +401,14 @@ fun AiCommunicationScreen() {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Call to ${call.toUid} · ${call.toCompanionId}: ${call.status}")
+                Column {
+                    Text("Call to ${call.toUid} · ${call.toCompanionId}: ${call.status}")
+                    if (call.status == "ACCEPTED") {
+                        Button(onClick = { activeCallId = call.id; activeCallIsCaller = true }) {
+                            Text("Open live audio")
+                        }
+                    }
+                }
                 if (call.status == "PENDING") {
                     Button(onClick = {
                         scope.launch {

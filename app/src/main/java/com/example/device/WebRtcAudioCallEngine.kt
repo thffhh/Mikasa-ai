@@ -19,7 +19,8 @@ import org.webrtc.SessionDescription
 class WebRtcAudioCallEngine(
     context: Context,
     private val onLocalIceCandidate: (IceCandidate) -> Unit,
-    private val onConnectionState: (String) -> Unit
+    private val onConnectionState: (String) -> Unit,
+    providedIceServers: List<PeerConnection.IceServer> = emptyList()
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
@@ -42,10 +43,12 @@ class WebRtcAudioCallEngine(
         localAudioTrack = factory.createAudioTrack("mikasa-audio", audioSource)
         localAudioTrack.setEnabled(true)
 
-        val iceServers = listOf(
-            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
-        )
+        val iceServers = providedIceServers.ifEmpty {
+            listOf(
+                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
+                PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+            )
+        }
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY

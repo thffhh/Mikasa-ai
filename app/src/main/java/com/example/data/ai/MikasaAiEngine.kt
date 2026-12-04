@@ -11,6 +11,7 @@ import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.tasks.await
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -41,7 +43,7 @@ class MikasaAiEngine {
     private val httpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(70, TimeUnit.SECONDS)
             .build()
     }
 
@@ -121,65 +123,49 @@ class MikasaAiEngine {
             appendLine("Rules: Never claim unsupported Android root/hidden API access. Never fabricate execution results. Be helpful, natural, and concise.")
         }
 
-        if (customApiKey.isNotBlank()) {
-            val jsonBody = JSONObject().apply {
-                put("contents", org.json.JSONArray().apply {
-                    historyPairs.takeLast(8).forEach { (role, txt) ->
-                        put(JSONObject().apply {
-                            put("role", if (role == "model") "model" else "user")
-                            put("parts", org.json.JSONArray().put(JSONObject().put("text", txt)))
-                        })
-                    }
-                    put(JSONObject().apply {
-                        put("role", "user")
-                        put("parts", org.json.JSONArray().put(JSONObject().put("text", "$systemText\n\nUser: $userPrompt")))
-                    })
+        val idToken = FirebaseAuth.getInstance().currentUser
+            ?.getIdToken(false)?.await()?.token
+            ?: throw IllegalStateException("Sign in to use Mikasa's OpenAI conversation service.")
+
+        val historyJson = org.json.JSONArray().apply {
+            historyPairs.takeLast(12).forEach { (role, text) ->
+                put(JSONObject().apply {
+                    put("role", if (role == "model" || role == "assistant") "assistant" else "user")
+                    put("content", text.take(4000))
                 })
             }
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            val body = okhttp3.RequestBody.create(mediaType, jsonBody.toString())
-            val modelId = if (modelName.contains("flash")) "gemini-1.5-flash" else "gemini-1.5-pro"
-            val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent")
-                .header("x-goog-api-key", customApiKey)
-                .post(body)
-                .build()
-
-            val response = withContext(Dispatchers.IO) { httpClient.newCall(request).execute() }
-            if (!response.isSuccessful) {
-                throw IllegalStateException("Gemini API Error: ${response.code} ${response.message}")
-            }
-            val respString = response.body?.string().orEmpty()
-            val json = JSONObject(respString)
-            val text = json.getJSONArray("candidates")
-                .getJSONObject(0)
-                .getJSONObject("content")
-                .getJSONArray("parts")
-                .getJSONObject(0)
-                .getString("text")
-
-            emit(text)
-            return@flow
         }
-
-        val model = buildModel(modelName, systemText)
-        val chatHistory = historyPairs.takeLast(12).map { (role, text) ->
-            content(role = if (role == "model") "model" else "user") { text(text) }
+        val requestJson = JSONObject().apply {
+            put("systemPrompt", systemText.take(7000))
+            put("history", historyJson)
+            put("prompt", userPrompt.take(5000))
         }
-        val chat = model.startChat(history = chatHistory)
-        val fullBuffer = StringBuilder()
-        withTimeout(60_000L) {
-            chat.sendMessageStream(userPrompt).collect { chunk ->
-                val part = chunk.text.orEmpty()
-                if (part.isNotEmpty()) {
-                    fullBuffer.append(part)
-                    emit(fullBuffer.toString())
+        val requestBody = okhttp3.RequestBody.create(
+            "application/json; charset=utf-8".toMediaType(),
+            requestJson.toString()
+        )
+        val request = Request.Builder()
+            .url("https://us-central1-mikasa-ai-96abe.cloudfunctions.net/chatWithOpenAI")
+            .header("Authorization", "Bearer $idToken")
+            .post(requestBody)
+            .build()
+
+        val responseText = withTimeout(70_000L) {
+            withContext(Dispatchers.IO) {
+                httpClient.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        val detail = runCatching { JSONObject(raw).optString("error") }.getOrNull()
+                        throw IllegalStateException(detail?.takeIf { it.isNotBlank() }
+                            ?: "OpenAI conversation service returned HTTP ${response.code}.")
+                    }
+                    val parsed = JSONObject(raw)
+                    parsed.optString("text").takeIf { it.isNotBlank() }
+                        ?: throw IllegalStateException("OpenAI returned an empty response.")
                 }
             }
         }
-        if (fullBuffer.isBlank()) {
-            throw IllegalStateException("Model returned an empty response.")
-        }
+        emit(responseText)
     }
 
     suspend fun parseNaturalCommand(userInput: String): ParsedDeviceCommand {

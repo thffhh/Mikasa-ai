@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import com.example.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -60,6 +61,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import com.example.ui.theme.GlassBorder
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +99,27 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.viewmodel.MikasaViewModel
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseAuth
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+private data class AdminUserRow(
+    val uid: String,
+    val displayName: String,
+    val email: String,
+    val handle: String,
+    val createdAt: String,
+    val lastSignInAt: String,
+    val disabled: Boolean
+)
 
 private data class HubDestination(
     val title: String,
@@ -413,6 +436,74 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     val audits = (auditState as? UiState.Success)?.data.orEmpty()
     val context = LocalContext.current
     val secretStore = remember(context) { SecureSecretStore(context).also { it.migrateLegacyApiKey() } }
+    val adminDb = remember(context) {
+        FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
+    }
+    val adminScope = rememberCoroutineScope()
+    var adminUsers by remember { mutableStateOf<List<AdminUserRow>>(emptyList()) }
+    var userSearch by remember { mutableStateOf("") }
+    var userLoading by remember { mutableStateOf(false) }
+    var userError by remember { mutableStateOf("") }
+    var nextUserPageToken by remember { mutableStateOf("") }
+
+    fun loadAdminUsers(reset: Boolean) {
+        if (userLoading) return
+        adminScope.launch {
+            userLoading = true
+            userError = ""
+            try {
+                val idToken = FirebaseAuth.getInstance().currentUser
+                    ?.getIdToken(false)?.await()?.token
+                    ?: throw IllegalStateException("Admin sign-in required.")
+                val body = JSONObject().apply {
+                    put("limit", 100)
+                    put("pageToken", if (reset) "" else nextUserPageToken)
+                }
+                val request = Request.Builder()
+                    .url("https://us-central1-mikasa-ai-96abe.cloudfunctions.net/adminListUsers")
+                    .header("Authorization", "Bearer $idToken")
+                    .post(RequestBody.create("application/json; charset=utf-8".toMediaType(), body.toString()))
+                    .build()
+                val raw = withContext(Dispatchers.IO) {
+                    OkHttpClient().newCall(request).execute().use { response ->
+                        val text = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) {
+                            val message = runCatching { JSONObject(text).optString("error") }.getOrNull()
+                            throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Admin directory HTTP ${response.code}")
+                        }
+                        text
+                    }
+                }
+                val payload = JSONObject(raw)
+                val pageUsers = payload.optJSONArray("users") ?: org.json.JSONArray()
+                val handles = adminDb.collection("user_handles").get().await()
+                    .documents.associate { it.getString("ownerUid").orEmpty() to it.id }
+                val rows = (0 until pageUsers.length()).map { index ->
+                    val user = pageUsers.getJSONObject(index)
+                    val uid = user.optString("uid")
+                    AdminUserRow(
+                        uid = uid,
+                        displayName = user.optString("displayName").ifBlank { "Unnamed user" },
+                        email = user.optString("email"),
+                        handle = handles[uid].orEmpty(),
+                        createdAt = user.optString("createdAt"),
+                        lastSignInAt = user.optString("lastSignInAt"),
+                        disabled = user.optBoolean("disabled", false)
+                    )
+                }
+                adminUsers = if (reset) rows else adminUsers + rows
+                nextUserPageToken = payload.optString("nextPageToken")
+            } catch (error: Exception) {
+                userError = error.localizedMessage ?: "Could not load registered users."
+            } finally {
+                userLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(isAdmin) {
+        if (isAdmin && adminUsers.isEmpty()) loadAdminUsers(true)
+    }
 
     var defaultModel by remember(currentConfig.defaultModel) { mutableStateOf(currentConfig.defaultModel) }
     var ytEnabled by remember(currentConfig.youtubeEnabled) { mutableStateOf(currentConfig.youtubeEnabled) }
@@ -451,7 +542,61 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionHeader("Admin Control Center", "Server-enforced RBAC · Remote Config & Companion Voice Profiles")
+                SectionHeader("Admin Control Center", "Server-enforced RBAC · Remote Config, users & Companion Studio")
+            }
+
+            item {
+                GlassCard(accentColor = ElectricCyan) {
+                    Text("REGISTERED USER DIRECTORY · ${adminUsers.size}", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
+                    Text("Browse every Firebase Authentication account, including accounts without a Firestore profile. Loaded 100 at a time.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    OutlinedTextField(
+                        value = userSearch,
+                        onValueChange = { userSearch = it },
+                        label = { Text("Search name, email, nickname or UID") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (userError.isNotBlank()) Text(userError, color = MikasaCrimson, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { loadAdminUsers(true) }, enabled = !userLoading) {
+                            Text(if (userLoading) "Loading…" else "Refresh users")
+                        }
+                        if (nextUserPageToken.isNotBlank()) {
+                            OutlinedButton(onClick = { loadAdminUsers(false) }, enabled = !userLoading) {
+                                Text("Load next 100")
+                            }
+                        }
+                    }
+                }
+            }
+            items(
+                adminUsers.filter { user ->
+                    val q = userSearch.trim().removePrefix("@").lowercase()
+                    q.isBlank() || user.displayName.lowercase().contains(q) ||
+                        user.email.lowercase().contains(q) || user.handle.lowercase().contains(q) ||
+                        user.uid.lowercase().contains(q)
+                },
+                key = { it.uid }
+            ) { user ->
+                GlassCard(accentColor = ElectricCyan) {
+                    Text(user.displayName, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    if (user.handle.isNotBlank()) Text("@${user.handle}", color = ElectricCyan, style = MaterialTheme.typography.labelMedium)
+                    Text(user.email.ifBlank { "No email on profile" }, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("UID: ${user.uid}", color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text(if (user.disabled) "Account: Disabled" else "Account: Active", color = if (user.disabled) MikasaCrimson else NeonEmerald, style = MaterialTheme.typography.labelSmall)
+                    if (user.createdAt.isNotBlank()) Text("Joined: ${user.createdAt}", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    if (user.lastSignInAt.isNotBlank()) Text("Last sign-in: ${user.lastSignInAt}", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            item {
+                GlassCard(accentColor = NeonEmerald) {
+                    Text("OPENAI CONVERSATION ENGINE", style = MaterialTheme.typography.labelSmall, color = NeonEmerald)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Mikasa and Eren text conversations use the OpenAI Responses API through the protected Firebase backend.", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                    Text("Model: gpt-6.2-astra · Up to 60 requests per account per UTC day · API key stored in Firebase Secret Manager, never in this APK.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("To activate or rotate the key, use the secure setup steps in docs/OPENAI_SETUP.md. OpenAI API billing is separate from ChatGPT.", color = AmberSignal, style = MaterialTheme.typography.bodySmall)
+                }
             }
 
             item {

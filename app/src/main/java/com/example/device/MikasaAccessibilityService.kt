@@ -52,9 +52,9 @@ object ScreenContextStore {
         )
     }
 
-    fun goBack(): Boolean = activeService?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true
-    fun scrollForward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-    fun scrollBackward(): Boolean = activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+    fun goBack(): Boolean = hasFreshScreenContext() && activeService?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true
+    fun scrollForward(): Boolean = hasFreshScreenContext() && activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+    fun scrollBackward(): Boolean = hasFreshScreenContext() && activeService?.scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
     private fun hasFreshScreenContext(): Boolean {
         val current = _snapshot.value
         return current.connected && current.text.isNotBlank() && current.updatedAt > 0L &&

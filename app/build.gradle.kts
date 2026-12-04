@@ -128,6 +128,8 @@ dependencies {
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  // Audio-only WebRTC engine for accepted AI-to-AI calls.
+  implementation("io.github.webrtc-sdk:android:150.7871.09")
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   implementation(libs.androidx.media3.exoplayer)

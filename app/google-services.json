@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "42245349391",
+    "project_id": "mikasa-ai-96abe",
+    "storage_bucket": "mikasa-ai-96abe.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:42245349391:android:e3799a202be02a15b4c37a",
+        "android_client_info": {
+          "package_name": "Mikasaai.com"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgugZSf3ANW3-Eth6rQp7UdjjiHFGveiM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:42245349391:android:5096238563c03f18b4c37a",
+        "android_client_info": {
+          "package_name": "com.aistudio.mikasaai.qzvtxm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgugZSf3ANW3-Eth6rQp7UdjjiHFGveiM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

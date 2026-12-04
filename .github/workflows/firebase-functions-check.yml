@@ -2,8 +2,6 @@ name: Firebase Functions source check
 
 on:
   push:
-    branches:
-      - feat/privacy-wakeword-agent-control-center
     paths:
       - "functions/**"
       - "firebase.json"

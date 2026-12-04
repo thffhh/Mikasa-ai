@@ -14,6 +14,7 @@
 
 - The user must enable Android Notification Access from system settings.
 - The user must separately select the apps that MIKASA is allowed to inspect.
+- Optional local quiet hours pause digest capture for the configured time range, including ranges that cross midnight.
 - The service ignores unselected apps and does not read MIKASA's own notifications, ongoing notifications, group summaries, or service notifications.
 - The current digest is in-memory only, capped at 30 items, and is never uploaded to Firebase, sent to the AI model, written to analytics, or logged.
 - The user can clear the digest at any time.

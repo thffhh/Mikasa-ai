@@ -9,6 +9,7 @@
 - Caller and callee ICE candidates are stored in separate participant-owned subcollections.
 - Either participant can end the call.
 - The in-app call panel exposes microphone mute, speaker/earpiece routing and end-call controls.
+- During an active call, the owner can ask Mikasa/Eren to mute, unmute, turn speaker on/off or end the call. The command is previewed and requires explicit confirmation before dispatch.
 - Microphone permission is requested only when the user starts audio.
 - The app does not record or store call audio.
 

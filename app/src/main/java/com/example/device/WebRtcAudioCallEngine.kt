@@ -2,11 +2,11 @@ package com.example.device
 
 import android.content.Context
 import android.media.AudioManager
-import org.webrtc.AudioDeviceModule
+import org.webrtc.audio.AudioDeviceModule
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.IceCandidate
-import org.webrtc.JavaAudioDeviceModule
+import org.webrtc.audio.JavaAudioDeviceModule
 import org.webrtc.MediaConstraints
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory

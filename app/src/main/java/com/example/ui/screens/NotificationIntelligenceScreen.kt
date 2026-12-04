@@ -101,13 +101,13 @@ fun NotificationIntelligenceScreen(viewModel: MikasaViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionHeader("Notification Intelligence", "Choose which apps Mikasa may summarize · on-device only")
+                SectionHeader("Notification Intelligence", "Local digest · AI sharing only after your confirmation")
             }
             item {
                 GlassCard(accentColor = if (accessEnabled) NeonEmerald else AmberSignal) {
                     Text(if (accessEnabled) "NOTIFICATION ACCESS ENABLED" else "NOTIFICATION ACCESS REQUIRED", color = if (accessEnabled) NeonEmerald else AmberSignal, style = MaterialTheme.typography.labelSmall)
                     Text(
-                        "Android requires you to enable notification access in system settings. Mikasa reads only the apps you select below. Snippets stay in memory and are not sent to Firebase or AI cloud models.",
+                        "Android requires you to enable notification access in system settings. Mikasa reads only the apps you select below. Snippets stay in memory and are not sent to Firebase or AI unless you explicitly confirm a summary.",
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )

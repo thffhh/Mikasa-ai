@@ -266,6 +266,38 @@ class SupabaseCommunicationRepository(context: android.content.Context) {
         rest.update("call_invitations", mapOf("id" to "eq." + session.getString("invitation_id")), JSONObject().put("status", "ENDED"))
     }
 
+    suspend fun getCallSession(sessionId: String): SupabaseCallSession? {
+        requireUuid(sessionId)
+        val row = getSessionForParticipant(sessionId)
+        return row.toCallSession()
+    }
+
+    suspend fun getCallSessionForInvitation(invitationId: String): SupabaseCallSession? {
+        requireUuid(invitationId)
+        val rows = rest.select(
+            "call_sessions",
+            mapOf("invitation_id" to "eq.$invitationId"),
+            limit = 1
+        )
+        if (rows.length() == 0) return null
+        val row = rows.getJSONObject(0)
+        val me = rest.currentUserId()
+        require(row.getString("from_uid") == me || row.getString("to_uid") == me) {
+            "You are not a participant in this call."
+        }
+        return row.toCallSession()
+    }
+
+    private fun JSONObject.toCallSession() = SupabaseCallSession(
+        id = getString("id"),
+        invitationId = getString("invitation_id"),
+        fromUid = getString("from_uid"),
+        toUid = getString("to_uid"),
+        status = getString("status"),
+        offerSdp = optString("offer_sdp").takeIf { it.isNotBlank() && it != "null" },
+        answerSdp = optString("answer_sdp").takeIf { it.isNotBlank() && it != "null" }
+    )
+
     private suspend fun getSessionForParticipant(sessionId: String): JSONObject {
         val rows = rest.select("call_sessions", mapOf("id" to "eq.$sessionId"), limit = 1)
         require(rows.length() == 1) { "Call session was not found." }

@@ -18,7 +18,6 @@ import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
-import com.example.R
 
 object WakePhrasePreferences {
     private const val PREFS = "mikasa_wake_phrase"
@@ -45,8 +44,6 @@ object WakePhrasePreferences {
 }
 
 object WakePhraseMatcher {
-    private val phrases = listOf("hey mikasa", "hey eren", "হেই মিকাসা", "হেই এরেন", "হে মিকাসা", "হে এরেন")
-
     fun companionId(spokenText: String): String? {
         val normalized = spokenText.lowercase().replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ").trim()
@@ -94,6 +91,7 @@ class WakePhraseService : Service() {
             SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
         val allowCloudFallback = WakePhrasePreferences.cloudFallback(this)
         if (!onDeviceAvailable && !allowCloudFallback) {
+            WakePhrasePreferences.save(this, false, false, WakePhrasePreferences.language(this))
             postStatusNotification(
                 "On-device wake detection unavailable",
                 "Enable the optional system speech-recognition fallback in Wake Phrase settings, or turn wake detection off."
@@ -111,6 +109,7 @@ class WakePhraseService : Service() {
             recognizer?.setRecognitionListener(listener)
             startListening()
         }.onFailure {
+            WakePhrasePreferences.save(this, false, allowCloudFallback, WakePhrasePreferences.language(this))
             postStatusNotification("Wake detection could not start", it.localizedMessage ?: "Speech recognizer unavailable.")
             stopSelf()
         }

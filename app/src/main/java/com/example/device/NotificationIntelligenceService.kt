@@ -15,7 +15,8 @@ data class NotificationDigestItem(
     val packageName: String,
     val title: String,
     val text: String,
-    val postedAtMillis: Long
+    val postedAtMillis: Long,
+    val priority: String = "NORMAL"
 )
 
 /**
@@ -41,6 +42,7 @@ object NotificationIntelligenceStore {
     private const val KEY_QUIET_ENABLED = "quiet_enabled"
     private const val KEY_QUIET_START = "quiet_start_minute"
     private const val KEY_QUIET_END = "quiet_end_minute"
+    private const val KEY_PRIORITIES = "app_priorities"
 
     fun allowedPackages(context: android.content.Context): Set<String> =
         context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
@@ -50,6 +52,24 @@ object NotificationIntelligenceStore {
         context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
             .edit().putStringSet(KEY_ALLOWED, packages.toSet()).apply()
     }
+
+    fun priorities(context: android.content.Context): Map<String, String> =
+        context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .getStringSet(KEY_PRIORITIES, emptySet()).orEmpty()
+            .mapNotNull { entry ->
+                val split = entry.split("=", limit = 2)
+                if (split.size == 2 && split[1] in setOf("NORMAL", "IMPORTANT", "MUTED")) split[0] to split[1] else null
+            }.toMap()
+
+    fun savePriorities(context: android.content.Context, values: Map<String, String>) {
+        val safe = values.filterValues { it in setOf("NORMAL", "IMPORTANT", "MUTED") }
+            .map { (pkg, priority) -> "$pkg=$priority" }.toSet()
+        context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putStringSet(KEY_PRIORITIES, safe).apply()
+    }
+
+    fun priority(context: android.content.Context, packageName: String): String =
+        priorities(context)[packageName] ?: "NORMAL"
 
     fun quietHours(context: android.content.Context): Triple<Boolean, Int, Int> {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
@@ -90,6 +110,8 @@ class NotificationIntelligenceService : NotificationListenerService() {
         ) return
         if (sbn.packageName !in NotificationIntelligenceStore.allowedPackages(this)) return
         if (NotificationIntelligenceStore.isQuietNow(this)) return
+        val appPriority = NotificationIntelligenceStore.priority(this, sbn.packageName)
+        if (appPriority == "MUTED") return
 
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(120)
@@ -110,7 +132,8 @@ class NotificationIntelligenceService : NotificationListenerService() {
                 packageName = sbn.packageName,
                 title = title,
                 text = text,
-                postedAtMillis = sbn.postTime
+                postedAtMillis = sbn.postTime,
+                priority = appPriority
             )
         )
     }

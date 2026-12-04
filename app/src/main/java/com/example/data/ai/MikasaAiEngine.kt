@@ -67,6 +67,7 @@ class MikasaAiEngine {
                         "request_ai_call",
                         "respond_ai_request",
                         "create_task",
+                        "create_reminder",
                         "youtube_search",
                         "github_research",
                         "tap_screen_control",
@@ -76,7 +77,7 @@ class MikasaAiEngine {
                 ),
                 "targetAppOrQuery" to Schema.string(description = "App name, window type, search query, or task title"),
                 "recipient" to Schema.string(description = "Contact name or phone number if drafting a message"),
-                "messageBody" to Schema.string(description = "Message text or alarm hour:minute if applicable"),
+                "messageBody" to Schema.string(description = "Message text, alarm hour:minute, or reminder date-time in ISO local format yyyy-MM-ddTHH:mm"),
                 "companionTarget" to Schema.string(description = "mikasa or eren if switching companion"),
                 "requiresConfirmation" to Schema.boolean(description = "True for external launches, SMS, calls, or system actions"),
                 "summary" to Schema.string(description = "Concise human explanation of the planned action")
@@ -193,6 +194,7 @@ class MikasaAiEngine {
                 - request_ai_call: request an audio call with another MIKASA user (put their exact Firebase Auth UID in recipient and recipient companion id in companionTarget). This is only an invitation; the other user must accept.
                 - respond_ai_request: accept or reject the latest incoming request (put 'call' or 'message' in targetAppOrQuery and 'accept' or 'reject' in messageBody).
                 - create_task: create a todo task (put task title in targetAppOrQuery)
+                - create_reminder: create a private on-device reminder only when the user clearly gives a future date and time; put reminder title in targetAppOrQuery and local date-time in messageBody as yyyy-MM-ddTHH:mm. Never invent a date or time; if missing, use none and ask a follow-up.
                 - youtube_search: search YouTube workspace (put query in targetAppOrQuery)
                 - github_research: search GitHub repositories (put query in targetAppOrQuery)
                 - none: normal conversation or Q&A

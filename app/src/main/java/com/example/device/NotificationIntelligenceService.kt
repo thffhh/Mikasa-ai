@@ -7,6 +7,7 @@ import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Calendar
 
 data class NotificationDigestItem(
     val id: String,
@@ -37,6 +38,9 @@ object NotificationDigestStore {
 object NotificationIntelligenceStore {
     private const val PREFS = "mikasa_notification_intelligence"
     private const val KEY_ALLOWED = "allowed_packages"
+    private const val KEY_QUIET_ENABLED = "quiet_enabled"
+    private const val KEY_QUIET_START = "quiet_start_minute"
+    private const val KEY_QUIET_END = "quiet_end_minute"
 
     fun allowedPackages(context: android.content.Context): Set<String> =
         context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
@@ -45,6 +49,32 @@ object NotificationIntelligenceStore {
     fun saveAllowedPackages(context: android.content.Context, packages: Set<String>) {
         context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
             .edit().putStringSet(KEY_ALLOWED, packages.toSet()).apply()
+    }
+
+    fun quietHours(context: android.content.Context): Triple<Boolean, Int, Int> {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        return Triple(
+            prefs.getBoolean(KEY_QUIET_ENABLED, false),
+            prefs.getInt(KEY_QUIET_START, 22 * 60),
+            prefs.getInt(KEY_QUIET_END, 7 * 60)
+        )
+    }
+
+    fun saveQuietHours(context: android.content.Context, enabled: Boolean, startMinute: Int, endMinute: Int) {
+        context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_QUIET_ENABLED, enabled)
+            .putInt(KEY_QUIET_START, startMinute.coerceIn(0, 1439))
+            .putInt(KEY_QUIET_END, endMinute.coerceIn(0, 1439))
+            .apply()
+    }
+
+    fun isQuietNow(context: android.content.Context): Boolean {
+        val (enabled, start, end) = quietHours(context)
+        if (!enabled || start == end) return false
+        val now = Calendar.getInstance()
+        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        return if (start < end) minute in start until end else minute >= start || minute < end
     }
 }
 
@@ -59,6 +89,7 @@ class NotificationIntelligenceService : NotificationListenerService() {
             sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank()
         ) return
         if (sbn.packageName !in NotificationIntelligenceStore.allowedPackages(this)) return
+        if (NotificationIntelligenceStore.isQuietNow(this)) return
 
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(120)

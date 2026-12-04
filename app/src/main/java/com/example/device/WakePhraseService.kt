@@ -184,7 +184,7 @@ class WakePhraseService : Service() {
     private fun postWakeNotification(companionId: String) {
         val companionName = if (companionId == "eren") "Eren" else "Mikasa"
         val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             putExtra(EXTRA_WAKE_COMPANION, companionId)
         }
         val pending = PendingIntent.getActivity(

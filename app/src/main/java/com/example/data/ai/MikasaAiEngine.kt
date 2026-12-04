@@ -71,7 +71,9 @@ class MikasaAiEngine {
                         "youtube_search",
                         "github_research",
                         "tap_screen_control",
-                        "type_screen_text"
+                        "type_screen_text",
+                        "scroll_screen",
+                        "go_back"
                     ),
                     description = "Tool to execute inside MIKASA AI"
                 ),

@@ -177,3 +177,5 @@ All entries above remain in the product backlog. They are not all implemented to
 - FCM Android token registration, token removal on sign-out, generic incoming AI message/call notifications.
 - Firebase Functions v2 source and user-only Firestore device-token rules for push delivery.
 - Cloud functions and Firestore rules are not deployed. Live WebRTC calling, dedicated DSP wake word, autonomous multi-step execution, full account deletion and physical Android 11 tests remain incomplete.
+
+- Notification Intelligence extension: per-app Normal/Important/Muted priority and an explicit confirmation dialog before selected notification text is sent to AI for a summary.

@@ -1001,7 +1001,7 @@ class MikasaViewModel(
                 2. Second task
             """.trimIndent()
             try {
-                val generated = StringBuilder()
+                var generated = ""
                 aiEngine.streamCompanionReply(
                     companion = companion,
                     userPrompt = prompt,
@@ -1010,8 +1010,8 @@ class MikasaViewModel(
                     deviceSummary = "MIKASA safe mission planner. Tasks are previews only; nothing is executed until the user approves creating tasks.",
                     modelName = config.defaultModel,
                     customApiKey = secureSecretStore.get("gemini_api_key").orEmpty()
-                ).collect { generated.append(it) }
-                val parsed = generated.toString().lineSequence()
+                ).collect { generated = it }
+                val parsed = generated.lineSequence()
                     .mapNotNull { line ->
                         Regex("^\\s*(?:\\d+[.)]|[-•])\\s*(.+)$").find(line)
                             ?.groupValues?.getOrNull(1)?.trim()

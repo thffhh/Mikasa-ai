@@ -25,7 +25,7 @@ npm run lint
 cd ..
 firebase use --add
 firebase deploy --only firestore:rules
-firebase deploy --only functions:notifyAiMessageRequest,functions:notifyAiCallRequest
+firebase deploy --only functions:notifyAiMessageRequest,functions:notifyAiCallRequest,functions:getTurnCredentials
 ```
 
 The Functions use Cloud Functions v2 Firestore triggers with the named database option and the Admin SDK named-database API. The Admin SDK named database API is currently marked Public Preview by Firebase; validate it in the target project before relying on it in production.
@@ -45,3 +45,8 @@ The Functions use Cloud Functions v2 Firestore triggers with the named database 
 - Cloud Functions have not been deployed from this repository.
 - No live WebRTC media session is created by these notifications; a call notification is only an invitation.
 - Test delivery on two real devices and Android 11 before production.
+
+
+## Optional live-call TURN relay
+
+For calls across restrictive mobile networks, configure Cloudflare Realtime TURN. Create a TURN key in Cloudflare Dashboard → Realtime → TURN Server, then add the key ID and secret to Firebase Secret Manager using `firebase functions:secrets:set TURN_KEY_ID` and `firebase functions:secrets:set TURN_KEY_API_TOKEN`. Deploy `functions:getTurnCredentials`. The Android app sends its Firebase ID token to this HTTPS endpoint and receives one-hour ICE credentials. Never place the Cloudflare TURN secret in the APK or repository.

@@ -9,10 +9,18 @@ import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.example.data.repository.SupabasePushTokenRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class MikasaMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         PushTokenManager.registerToken(applicationContext, token)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { SupabasePushTokenRepository(applicationContext).register(token) }
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

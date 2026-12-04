@@ -1,16 +1,13 @@
 package com.example.data.ai
 
+import android.content.Context
 import android.graphics.Bitmap
-import android.util.Log
+import android.util.Base64
 import com.example.data.model.CharacterProfile
 import com.example.data.model.CompanionEmotion
 import com.example.data.model.CompanionMemory
 import com.example.data.model.GitHubRepoResult
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
+import com.example.data.repository.SupabaseGeminiClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -18,12 +15,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 private const val TAG = "MikasaAiEngine"
 
@@ -37,59 +34,10 @@ data class ParsedDeviceCommand(
     val summary: String
 )
 
-class MikasaAiEngine {
+class MikasaAiEngine(context: Context) {
+    private val gemini = SupabaseGeminiClient(context.applicationContext)
     private val httpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .build()
-    }
-
-    private fun buildModel(modelName: String, systemInstructionText: String? = null) =
-        Firebase.ai.generativeModel(
-            modelName = modelName.ifBlank { "gemini-3.8-flash" },
-            systemInstruction = systemInstructionText?.let { content { text(it) } }
-        )
-
-    private val commandPlannerModel by lazy {
-        val commandSchema = Schema.obj(
-            properties = mapOf(
-                "toolName" to Schema.enumeration(
-                    values = listOf(
-                        "none",
-                        "open_app",
-                        "open_window",
-                        "switch_companion",
-                        "device_telemetry",
-                        "set_alarm",
-                        "draft_sms",
-                        "send_ai_message",
-                        "request_ai_call",
-                        "respond_ai_request",
-                        "create_task",
-                        "create_reminder",
-                        "youtube_search",
-                        "github_research",
-                        "tap_screen_control",
-                        "type_screen_text"
-                    ),
-                    description = "Tool to execute inside MIKASA AI"
-                ),
-                "targetAppOrQuery" to Schema.string(description = "App name, window type, search query, or task title"),
-                "recipient" to Schema.string(description = "Contact name or phone number if drafting a message"),
-                "messageBody" to Schema.string(description = "Message text, alarm hour:minute, or reminder date-time in ISO local format yyyy-MM-ddTHH:mm"),
-                "companionTarget" to Schema.string(description = "mikasa or eren if switching companion"),
-                "requiresConfirmation" to Schema.boolean(description = "True for external launches, SMS, calls, or system actions"),
-                "summary" to Schema.string(description = "Concise human explanation of the planned action")
-            )
-        )
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.5-flash-lite",
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = commandSchema
-            }
-        )
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     }
 
     fun streamCompanionReply(
@@ -98,128 +46,64 @@ class MikasaAiEngine {
         historyPairs: List<Pair<String, String>>,
         memories: List<CompanionMemory>,
         deviceSummary: String,
-        modelName: String = "gemini-3.8-flash",
+        modelName: String = "gemini-2.5-flash",
         customApiKey: String = ""
     ): Flow<String> = flow {
-        val memoryContext = if (memories.isEmpty()) {
-            "No saved personal memories yet."
-        } else {
-            memories.take(8).joinToString("\n") { "- [${it.companionId}] ${it.title}: ${it.content}" }
-        }
+        val memoryContext = if (memories.isEmpty()) "No saved personal memories yet."
+        else memories.take(8).joinToString("\n") { "- [${it.companionId}] ${it.title}: ${it.content}" }
         val systemText = buildString {
             appendLine(companion.systemPrompt)
-            appendLine()
             appendLine("Active Companion: ${companion.name} (${companion.gender})")
             appendLine("Personality: ${companion.personality}")
             appendLine("Live Device Context: $deviceSummary")
             appendLine("Relevant User Memories:")
             appendLine(memoryContext)
-            appendLine()
-            appendLine("Rules: Never claim unsupported Android root/hidden API access. Never fabricate execution results. Be helpful, natural, and concise.")
+            appendLine("Rules: Never claim unsupported Android root/hidden API access. Never fabricate execution results. Reply naturally in the user's language.")
         }
-
-        if (customApiKey.isNotBlank()) {
-            val jsonBody = JSONObject().apply {
-                put("contents", org.json.JSONArray().apply {
-                    historyPairs.takeLast(8).forEach { (role, txt) ->
-                        put(JSONObject().apply {
-                            put("role", if (role == "model") "model" else "user")
-                            put("parts", org.json.JSONArray().put(JSONObject().put("text", txt)))
-                        })
-                    }
-                    put(JSONObject().apply {
-                        put("role", "user")
-                        put("parts", org.json.JSONArray().put(JSONObject().put("text", "$systemText\n\nUser: $userPrompt")))
-                    })
-                })
-            }
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            val body = okhttp3.RequestBody.create(mediaType, jsonBody.toString())
-            val modelId = if (modelName.contains("flash")) "gemini-1.5-flash" else "gemini-1.5-pro"
-            val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent")
-                .header("x-goog-api-key", customApiKey)
-                .post(body)
-                .build()
-
-            val response = withContext(Dispatchers.IO) { httpClient.newCall(request).execute() }
-            if (!response.isSuccessful) {
-                throw IllegalStateException("Gemini API Error: ${response.code} ${response.message}")
-            }
-            val respString = response.body?.string().orEmpty()
-            val json = JSONObject(respString)
-            val text = json.getJSONArray("candidates")
-                .getJSONObject(0)
-                .getJSONObject("content")
-                .getJSONArray("parts")
-                .getJSONObject(0)
-                .getString("text")
-
-            emit(text)
-            return@flow
+        val reply = withTimeout(70_000L) {
+            gemini.generateReply(
+                prompt = userPrompt,
+                systemInstruction = systemText,
+                history = historyPairs,
+                model = modelName
+            )
         }
-
-        val model = buildModel(modelName, systemText)
-        val chatHistory = historyPairs.takeLast(12).map { (role, text) ->
-            content(role = if (role == "model") "model" else "user") { text(text) }
-        }
-        val chat = model.startChat(history = chatHistory)
-        val fullBuffer = StringBuilder()
-        withTimeout(60_000L) {
-            chat.sendMessageStream(userPrompt).collect { chunk ->
-                val part = chunk.text.orEmpty()
-                if (part.isNotEmpty()) {
-                    fullBuffer.append(part)
-                    emit(fullBuffer.toString())
-                }
-            }
-        }
-        if (fullBuffer.isBlank()) {
-            throw IllegalStateException("Model returned an empty response.")
-        }
+        emit(reply)
     }
 
     suspend fun parseNaturalCommand(userInput: String): ParsedDeviceCommand {
+        val prompt = """
+            Decide whether the user requests one supported MIKASA Android workspace tool.
+            Return ONLY a JSON object with keys: toolName,targetAppOrQuery,recipient,messageBody,companionTarget,requiresConfirmation,summary.
+            toolName must be one of: none, open_app, open_window, switch_companion, device_telemetry, set_alarm, draft_sms, send_ai_message, request_ai_call, respond_ai_request, create_task, create_reminder, youtube_search, github_research, tap_screen_control, type_screen_text.
+            Never invent a recipient, date, time, or approval. Use none for normal chat or unclear requests.
+            For send_ai_message and request_ai_call, recipient must be the exact unique username/handle supplied by the user, not a Firebase UID.
+            User request: $userInput
+        """.trimIndent()
         return try {
-            val prompt = """
-                Analyze this user request in MIKASA AI (Android Personal Workspace) and decide if a workspace/device tool should run.
-                Supported tools:
-                - open_app: open an installed phone app (e.g., Chrome, Messenger, WhatsApp, Camera, Settings)
-                - open_window: open internal workspace window (AI_CHAT, BROWSER, NOTES, CALCULATOR, FILE_VIEWER, YOUTUBE, MEDIA3)
-                - switch_companion: switch between Mikasa and Eren
-                - device_telemetry: check battery, storage, RAM, or Android OS info
-                - set_alarm: set an alarm or timer (put HH:MM in messageBody, label in targetAppOrQuery)
-                - draft_sms: prepare an SMS message (put recipient in recipient, text in messageBody)
-                - send_ai_message: send a message request to another MIKASA user (put their exact Firebase Auth UID in recipient, message text in messageBody, and recipient companion id mikasa or eren in companionTarget). The owner must approve before sending.
-                - request_ai_call: request an audio call with another MIKASA user (put their exact Firebase Auth UID in recipient and recipient companion id in companionTarget). This is only an invitation; the other user must accept.
-                - respond_ai_request: accept or reject the latest incoming request (put 'call' or 'message' in targetAppOrQuery and 'accept' or 'reject' in messageBody).
-                - create_task: create a todo task (put task title in targetAppOrQuery)
-                - create_reminder: create a private on-device reminder only when the user clearly gives a future date and time; put reminder title in targetAppOrQuery and local date-time in messageBody as yyyy-MM-ddTHH:mm. Never invent a date or time; if missing, use none and ask a follow-up.
-                - youtube_search: search YouTube workspace (put query in targetAppOrQuery)
-                - github_research: search GitHub repositories (put query in targetAppOrQuery)
-                - none: normal conversation or Q&A
-
-                User input: "$userInput"
-            """.trimIndent()
-
-            val response = withTimeout(30_000L) {
-                commandPlannerModel.generateContent(prompt)
+            val raw = withTimeout(30_000L) {
+                gemini.generateReply(
+                    prompt = prompt,
+                    systemInstruction = "You are a strict JSON tool planner. Output one valid JSON object only.",
+                    model = "gemini-2.5-flash"
+                )
             }
-            val raw = response.text ?: return ParsedDeviceCommand("none", "", "", "", "", false, "")
-            val json = JSONObject(raw)
+            val clean = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val json = JSONObject(clean)
+            val allowed = setOf("none","open_app","open_window","switch_companion","device_telemetry","set_alarm","draft_sms","send_ai_message","request_ai_call","respond_ai_request","create_task","create_reminder","youtube_search","github_research","tap_screen_control","type_screen_text")
+            val tool = json.optString("toolName", "none").takeIf { it in allowed } ?: "none"
             ParsedDeviceCommand(
-                toolName = json.optString("toolName", "none"),
-                targetAppOrQuery = json.optString("targetAppOrQuery", ""),
-                recipient = json.optString("recipient", ""),
-                messageBody = json.optString("messageBody", ""),
-                companionTarget = json.optString("companionTarget", ""),
+                toolName = tool,
+                targetAppOrQuery = json.optString("targetAppOrQuery"),
+                recipient = json.optString("recipient"),
+                messageBody = json.optString("messageBody"),
+                companionTarget = json.optString("companionTarget"),
                 requiresConfirmation = json.optBoolean("requiresConfirmation", false),
-                summary = json.optString("summary", "")
+                summary = json.optString("summary")
             )
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Command parsing fallback to chat: ${e.message}")
+        } catch (_: Exception) {
             ParsedDeviceCommand("none", "", "", "", "", false, "")
         }
     }
@@ -228,19 +112,29 @@ class MikasaAiEngine {
         companion: CharacterProfile,
         bitmap: Bitmap,
         promptText: String,
-        modelName: String = "gemini-3.8-flash"
+        modelName: String = "gemini-2.5-flash"
     ): String {
-        val model = buildModel(modelName, companion.systemPrompt)
-        val response = withTimeout(60_000L) {
-            model.generateContent(
-                content {
-                    image(bitmap)
-                    text(promptText.ifBlank { "Analyze this image clearly, extract any visible text, and summarize key insights." })
-                }
+        val imageBytes = withContext(Dispatchers.Default) {
+            val scaled = if (bitmap.width > 1280 || bitmap.height > 1280) {
+                val ratio = minOf(1280f / bitmap.width, 1280f / bitmap.height)
+                Bitmap.createScaledBitmap(bitmap, (bitmap.width * ratio).toInt(), (bitmap.height * ratio).toInt(), true)
+            } else bitmap
+            ByteArrayOutputStream().use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+                if (scaled !== bitmap) scaled.recycle()
+                out.toByteArray()
+            }
+        }
+        val encoded = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+        return withTimeout(70_000L) {
+            gemini.generateReply(
+                prompt = promptText.ifBlank { "Analyze this image, read visible text, and summarize important details." },
+                systemInstruction = companion.systemPrompt,
+                model = modelName,
+                imageBase64 = encoded,
+                imageMimeType = "image/jpeg"
             )
         }
-        return response.text?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Empty multimodal response.")
     }
 
     suspend fun analyzeDocumentText(
@@ -248,20 +142,13 @@ class MikasaAiEngine {
         fileName: String,
         fileContent: String,
         taskPrompt: String,
-        modelName: String = "gemini-3.8-flash"
-    ): String {
-        val model = buildModel(modelName, companion.systemPrompt)
-        val prompt = """
-            File: $fileName
-            Instruction: $taskPrompt
-            Content excerpt:
-            ${fileContent.take(12000)}
-        """.trimIndent()
-        val response = withTimeout(60_000L) {
-            model.generateContent(prompt)
-        }
-        return response.text?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Empty document analysis response.")
+        modelName: String = "gemini-2.5-flash"
+    ): String = withTimeout(70_000L) {
+        gemini.generateReply(
+            prompt = "File: $fileName\nInstruction: $taskPrompt\nContent:\n${fileContent.take(12000)}",
+            systemInstruction = companion.systemPrompt,
+            model = modelName
+        )
     }
 
     suspend fun searchGitHubRepositories(query: String): List<GitHubRepoResult> = withContext(Dispatchers.IO) {
@@ -272,11 +159,8 @@ class MikasaAiEngine {
             .header("User-Agent", "MIKASA-AI-Android")
             .build()
         httpClient.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                throw IllegalStateException("GitHub API returned HTTP ${resp.code}")
-            }
-            val body = resp.body?.string().orEmpty()
-            val items = JSONObject(body).optJSONArray("items") ?: return@withContext emptyList()
+            if (!resp.isSuccessful) throw IllegalStateException("GitHub API returned HTTP ${resp.code}")
+            val items = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items") ?: return@withContext emptyList()
             (0 until items.length()).map { i ->
                 val obj = items.getJSONObject(i)
                 GitHubRepoResult(
@@ -294,29 +178,17 @@ class MikasaAiEngine {
         companion: CharacterProfile,
         topic: String,
         repos: List<GitHubRepoResult>,
-        modelName: String = "gemini-3.8-flash"
+        modelName: String = "gemini-2.5-flash"
     ): String {
-        val repoDigest = if (repos.isEmpty()) {
-            "No GitHub repositories matched directly."
-        } else {
-            repos.joinToString("\n") { "- ${it.fullName} (${it.stars}★, ${it.language}): ${it.description}" }
+        val digest = if (repos.isEmpty()) "No GitHub repositories matched directly."
+        else repos.joinToString("\n") { "- ${it.fullName} (${it.stars} stars, ${it.language}): ${it.description}" }
+        return withTimeout(70_000L) {
+            gemini.generateReply(
+                prompt = "Research briefing on: $topic\nGitHub findings:\n$digest\nInclude capabilities, architecture, Android 11 ARM64 compatibility, licensing and actionable next steps.",
+                systemInstruction = companion.systemPrompt,
+                model = modelName
+            )
         }
-        val model = buildModel(modelName, companion.systemPrompt)
-        val prompt = """
-            Conduct a concise engineering & product research briefing on: "$topic".
-            Live GitHub repositories discovered:
-            $repoDigest
-
-            Include:
-            1. Key capabilities & architecture recommendations
-            2. Compatibility/licensing considerations for Android 11 ARM64
-            3. Next actionable steps inside MIKASA Workspace
-        """.trimIndent()
-        val response = withTimeout(60_000L) {
-            model.generateContent(prompt)
-        }
-        return response.text?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Empty research synthesis.")
     }
 
     fun inferEmotion(replyText: String, companion: CharacterProfile): CompanionEmotion {
@@ -331,10 +203,8 @@ class MikasaAiEngine {
         }
     }
 
-    fun formatAiError(error: Throwable): String {
-        return when (error) {
-            is TimeoutCancellationException -> "AI request timed out after 60 seconds. Please check your connection and try again."
-            else -> error.localizedMessage ?: "AI generation failed."
-        }
+    fun formatAiError(error: Throwable): String = when (error) {
+        is TimeoutCancellationException -> "AI request timed out. Check your connection and try again."
+        else -> error.localizedMessage ?: "AI generation failed."
     }
 }

@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
   let input: Record<string, unknown>;
   try {
     const raw = await req.text();
-    if (raw.length > 96_000) return json({ error: "Request is too large." }, 413);
+    if (raw.length > 7_500_000) return json({ error: "Request is too large." }, 413);
     input = JSON.parse(raw);
   } catch {
     return json({ error: "Invalid JSON request." }, 400);
@@ -50,6 +50,19 @@ Deno.serve(async (req: Request) => {
   const history = Array.isArray(input.history) ? input.history.slice(-16) : [];
   if (!prompt || prompt.length > 24_000) return json({ error: "Prompt must contain 1–24000 characters." }, 400);
 
+  const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+  const imageBase64 = typeof input.imageBase64 === "string" ? input.imageBase64 : "";
+  if (imageBase64) {
+    const mimeType = typeof input.imageMimeType === "string" ? input.imageMimeType : "image/jpeg";
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+      return json({ error: "Unsupported image type." }, 400);
+    }
+    if (imageBase64.length > 5_500_000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(imageBase64)) {
+      return json({ error: "Image is too large or invalid." }, 413);
+    }
+    parts.push({ inlineData: { mimeType, data: imageBase64 } });
+  }
+
   const contents = [];
   for (const item of history) {
     if (!item || typeof item !== "object") continue;
@@ -59,7 +72,7 @@ Deno.serve(async (req: Request) => {
       contents.push({ role, parts: [{ text: content }] });
     }
   }
-  contents.push({ role: "user", parts: [{ text: prompt }] });
+  contents.push({ role: "user", parts });
 
   const geminiResponse = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,

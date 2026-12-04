@@ -14,9 +14,6 @@ import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
-import org.webrtc.SurfaceTextureHelper
-import org.webrtc.VideoDecoderFactory
-import org.webrtc.VideoEncoderFactory
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -129,6 +126,8 @@ class SupabaseWebRtcAudioCallEngine(
         audioSource = null
         audioManager.isSpeakerphoneOn = false
         audioManager.mode = AudioManager.MODE_NORMAL
+        runCatching { factory?.dispose() }
+        factory = null
     }
 
     private fun requirePeer(): PeerConnection = peer ?: error("Start the WebRTC engine first.")

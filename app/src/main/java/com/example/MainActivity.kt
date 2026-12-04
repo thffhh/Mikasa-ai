@@ -126,6 +126,7 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.companionAccentColor
 import com.example.ui.viewmodel.MikasaViewModel
+import com.example.device.WakePhraseService
 
 private data class TopNavItem(
     val route: String,
@@ -238,6 +239,8 @@ private fun MikasaRootApp() {
 @Composable
 private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
     val context = LocalContext.current
+    val launchActivity = context as? MainActivity
+    val wakeCompanionId = launchActivity?.intent?.getStringExtra(WakePhraseService.EXTRA_WAKE_COMPANION)
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "home"
@@ -273,6 +276,14 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
         if (!target.isNullOrBlank()) {
             navigateToRoute(target)
             viewModel.consumeRequestedRoute()
+        }
+    }
+
+    LaunchedEffect(wakeCompanionId) {
+        if (wakeCompanionId == "mikasa" || wakeCompanionId == "eren") {
+            viewModel.switchCompanion(wakeCompanionId)
+            navigateToRoute("voice")
+            launchActivity?.intent?.removeExtra(WakePhraseService.EXTRA_WAKE_COMPANION)
         }
     }
 

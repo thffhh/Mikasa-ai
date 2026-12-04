@@ -5,6 +5,7 @@
 | Subsystem | Status | Implementation Notes |
 |---|---|---|
 | Google Sign-In & Zero-Trust Auth | Implemented | `AuthManager.kt`, `AuthScreen.kt`, `CredentialManager` (`GetSignInWithGoogleOption` + auto sign-in). |
+| Supabase Email/Password auth client | Foundation added (not wired into app yet) | `SupabaseAuthClient.kt` supports signup, password login, encrypted token persistence, refresh and sign-out. Main navigation and data repositories still use Firebase until the migration is completed and tested. |
 | App Check Protection | Implemented | `AppCheckInit.kt` invoked in `MainActivity.onCreate()` prior to UI/ViewModels. |
 | Dual AI Companions (Mikasa & Eren) | Implemented | `Models.kt` (`DefaultCompanions`), `MikasaAiEngine.kt`, `CompanionAvatarStage`. |
 | Streaming AI Chat & Multimodal | Implemented | `Firebase.ai` streaming (`gemini-3.8-flash`), `PickVisualMedia` photo analysis, `OpenDocument` file analysis. |

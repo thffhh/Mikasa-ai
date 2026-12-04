@@ -67,7 +67,11 @@ fun WakePhraseSettingsScreen() {
             WakePhrasePreferences.save(context, true, cloudFallback, language)
             runCatching { WakePhraseService.start(context) }
                 .onSuccess { status = "Wake phrase listener start requested. Check the persistent notification." }
-                .onFailure { status = it.localizedMessage ?: "Could not start wake phrase listener." }
+                .onFailure {
+                    enabled = false
+                    WakePhrasePreferences.save(context, false, cloudFallback, language)
+                    status = it.localizedMessage ?: "Could not start wake phrase listener."
+                }
         } else {
             enabled = false
             status = if (!micGranted) "Microphone permission was not granted. Wake phrase remains off." else "Notification permission is required so the foreground listener remains visible. Wake phrase remains off."

@@ -14,9 +14,19 @@ const FIRESTORE_DATABASE_ID =
 const db = getFirestore(FIRESTORE_DATABASE_ID);
 const messaging = getMessaging();
 
-async function notifyRecipient({ toUid, type, requestId, eventId }) {
+async function notifyRecipient({ fromUid, toUid, type, requestId, eventId }) {
   if (typeof toUid !== "string" || !toUid || typeof requestId !== "string") {
     logger.warn("Skipping malformed AI request notification", { type, requestId });
+    return;
+  }
+
+  const preferenceKey = type === "ai_message" ? "allowMessages" : "allowCalls";
+  const [senderPreferences, recipientPreferences] = await Promise.all([
+    db.collection("users").doc(fromUid).collection("communication_settings").doc("preferences").get(),
+    db.collection("users").doc(toUid).collection("communication_settings").doc("preferences").get(),
+  ]);
+  if (!senderPreferences.get(preferenceKey) || !recipientPreferences.get(preferenceKey)) {
+    logger.info("Skipping AI request push because consent is no longer enabled", { type, requestId });
     return;
   }
 
@@ -110,6 +120,7 @@ exports.notifyAiMessageRequest = onDocumentCreated(
     const data = event.data && event.data.data();
     if (!data || data.status !== "PENDING") return;
     await notifyRecipient({
+      fromUid: data.fromUid,
       toUid: data.toUid,
       type: "ai_message",
       requestId: event.params.messageId,
@@ -128,6 +139,7 @@ exports.notifyAiCallRequest = onDocumentCreated(
     const data = event.data && event.data.data();
     if (!data || data.status !== "PENDING") return;
     await notifyRecipient({
+      fromUid: data.fromUid,
       toUid: data.toUid,
       type: "ai_call",
       requestId: event.params.callId,

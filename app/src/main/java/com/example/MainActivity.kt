@@ -221,7 +221,7 @@ private fun MikasaRootApp() {
                             ?: error("Application key missing from CreationExtras")
                         MikasaViewModel(
                             repository = WorkspaceRepository(app),
-                            aiEngine = MikasaAiEngine(),
+                            aiEngine = MikasaAiEngine(app.applicationContext),
                             appContext = app.applicationContext,
                             currentUserId = user.uid,
                             userEmail = user.email.orEmpty(),

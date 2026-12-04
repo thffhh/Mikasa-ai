@@ -190,7 +190,10 @@ fun PrivacyCenterScreen() {
     }
 
     fun openSettings(action: String) {
-        runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val intent = if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS || action == Settings.ACTION_MANAGE_OVERLAY_PERMISSION) {
+            Intent(action, Uri.parse("package:${context.packageName}"))
+        } else Intent(action)
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     CosmicBackdrop(accentColor = ElectricCyan) {

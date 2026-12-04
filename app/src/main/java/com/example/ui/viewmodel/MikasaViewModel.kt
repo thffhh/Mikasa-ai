@@ -773,7 +773,7 @@ class MikasaViewModel(
                         companion.id,
                         raw,
                         callCommand?.name ?: "call_control",
-                        if (sent) "EXECUTED" else "NO_OP",
+                        if (sent) "EXECUTED" else "FAILED",
                         msg
                     )
                     _statusBanner.value = msg

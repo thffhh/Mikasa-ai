@@ -453,6 +453,218 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         request.resource.data.keys().hasAll(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
         request.resource.data.keys().hasOnly(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
+        handle.matches('^[a-z0-9_]{3,24}
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /public_users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if isSignedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasAll(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.handle is string &&
+        request.resource.data.handle.matches('^[a-z0-9_]{3,24}
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/device_tokens/{tokenId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        request.resource.data.keys().hasAll(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() >= 20 &&
+        request.resource.data.token.size() <= 4096 &&
+        request.resource.data.platform == 'android' &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/communication_settings/{settingsId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        settingsId == 'preferences' &&
+        request.resource.data.keys().hasAll(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.allowMessages is bool &&
+        request.resource.data.allowCalls is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId) && settingsId == 'preferences';
+    }
+
+    match /ai_messages/{messageId} {
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() >= 1 &&
+        request.resource.data.body.size() <= 4000 &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiMessages(request.auth.uid) &&
+        allowsAiMessages(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        resource.data.toUid == request.auth.uid &&
+        resource.data.status == 'PENDING' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.status in ['ACCEPTED', 'DECLINED', 'READ'] &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_calls/{callId} {
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.callType == 'AUDIO' &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiCalls(request.auth.uid) &&
+        allowsAiCalls(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        ((resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED']) ||
+         (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status == 'CANCELLED') ||
+         ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.status == 'ENDED')) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_call_sessions/{callId} {
+      function callInvitation() {
+        return get(/databases/$(database)/documents/ai_calls/$(callId)).data;
+      }
+      function isParticipant() {
+        return isSignedIn() &&
+          (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      }
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.callId == callId &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.status == 'WAITING' &&
+        request.resource.data.offerSdp == null &&
+        request.resource.data.answerSdp == null &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.fromUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.toUid == request.resource.data.toUid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.status == 'PENDING';
+      allow get, list: if isParticipant();
+      allow update: if isSignedIn() && (
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'WAITING' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED'] &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.offerSdp is string &&
+          request.resource.data.offerSdp.size() > 0 &&
+          request.resource.data.offerSdp.size() <= 100000 &&
+          request.resource.data.status == 'OFFERED' &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'OFFERED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.answerSdp is string &&
+          request.resource.data.answerSdp.size() > 0 &&
+          request.resource.data.answerSdp.size() <= 100000 &&
+          request.resource.data.status == 'CONNECTED' &&
+          request.resource.data.updatedAt == request.time) ||
+        ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status in ['ACCEPTED', 'OFFERED', 'CONNECTED'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy', 'updatedAt']) &&
+          request.resource.data.status == 'ENDED' &&
+          request.resource.data.endedBy == request.auth.uid &&
+          request.resource.data.updatedAt == request.time)
+      );
+      allow delete: if false;
+
+      match /caller_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+
+      match /callee_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+    }
+
+  }
+}
+) &&
         request.resource.data.handle == handle &&
         request.resource.data.ownerUid == request.auth.uid &&
         request.resource.data.displayName is string &&
@@ -461,8 +673,870 @@ service cloud.firestore {
         request.resource.data.updatedAt == request.time;
       allow update: if isSignedIn() &&
         resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.keys().hasAll(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
+        handle.matches('^[a-z0-9_]{3,24}
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /public_users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if isSignedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasAll(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.handle is string &&
+        request.resource.data.displayName is string &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/device_tokens/{tokenId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        request.resource.data.keys().hasAll(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() >= 20 &&
+        request.resource.data.token.size() <= 4096 &&
+        request.resource.data.platform == 'android' &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/communication_settings/{settingsId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        settingsId == 'preferences' &&
+        request.resource.data.keys().hasAll(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.allowMessages is bool &&
+        request.resource.data.allowCalls is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId) && settingsId == 'preferences';
+    }
+
+    match /ai_messages/{messageId} {
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() >= 1 &&
+        request.resource.data.body.size() <= 4000 &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiMessages(request.auth.uid) &&
+        allowsAiMessages(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        resource.data.toUid == request.auth.uid &&
+        resource.data.status == 'PENDING' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.status in ['ACCEPTED', 'DECLINED', 'READ'] &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_calls/{callId} {
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.callType == 'AUDIO' &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiCalls(request.auth.uid) &&
+        allowsAiCalls(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        ((resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED']) ||
+         (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status == 'CANCELLED') ||
+         ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.status == 'ENDED')) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_call_sessions/{callId} {
+      function callInvitation() {
+        return get(/databases/$(database)/documents/ai_calls/$(callId)).data;
+      }
+      function isParticipant() {
+        return isSignedIn() &&
+          (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      }
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.callId == callId &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.status == 'WAITING' &&
+        request.resource.data.offerSdp == null &&
+        request.resource.data.answerSdp == null &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.fromUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.toUid == request.resource.data.toUid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.status == 'PENDING';
+      allow get, list: if isParticipant();
+      allow update: if isSignedIn() && (
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'WAITING' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED'] &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.offerSdp is string &&
+          request.resource.data.offerSdp.size() > 0 &&
+          request.resource.data.offerSdp.size() <= 100000 &&
+          request.resource.data.status == 'OFFERED' &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'OFFERED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.answerSdp is string &&
+          request.resource.data.answerSdp.size() > 0 &&
+          request.resource.data.answerSdp.size() <= 100000 &&
+          request.resource.data.status == 'CONNECTED' &&
+          request.resource.data.updatedAt == request.time) ||
+        ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status in ['ACCEPTED', 'OFFERED', 'CONNECTED'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy', 'updatedAt']) &&
+          request.resource.data.status == 'ENDED' &&
+          request.resource.data.endedBy == request.auth.uid &&
+          request.resource.data.updatedAt == request.time)
+      );
+      allow delete: if false;
+
+      match /caller_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+
+      match /callee_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+    }
+
+  }
+}
+) &&
         request.resource.data.handle == handle &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() >= 1 &&
+        request.resource.data.displayName.size() <= 80 &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /public_users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if isSignedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasAll(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.handle is string &&
+        request.resource.data.displayName is string &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/device_tokens/{tokenId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        request.resource.data.keys().hasAll(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() >= 20 &&
+        request.resource.data.token.size() <= 4096 &&
+        request.resource.data.platform == 'android' &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/communication_settings/{settingsId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        settingsId == 'preferences' &&
+        request.resource.data.keys().hasAll(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.allowMessages is bool &&
+        request.resource.data.allowCalls is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId) && settingsId == 'preferences';
+    }
+
+    match /ai_messages/{messageId} {
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() >= 1 &&
+        request.resource.data.body.size() <= 4000 &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiMessages(request.auth.uid) &&
+        allowsAiMessages(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        resource.data.toUid == request.auth.uid &&
+        resource.data.status == 'PENDING' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.status in ['ACCEPTED', 'DECLINED', 'READ'] &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_calls/{callId} {
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.callType == 'AUDIO' &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiCalls(request.auth.uid) &&
+        allowsAiCalls(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        ((resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED']) ||
+         (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status == 'CANCELLED') ||
+         ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.status == 'ENDED')) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_call_sessions/{callId} {
+      function callInvitation() {
+        return get(/databases/$(database)/documents/ai_calls/$(callId)).data;
+      }
+      function isParticipant() {
+        return isSignedIn() &&
+          (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      }
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.callId == callId &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.status == 'WAITING' &&
+        request.resource.data.offerSdp == null &&
+        request.resource.data.answerSdp == null &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.fromUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.toUid == request.resource.data.toUid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.status == 'PENDING';
+      allow get, list: if isParticipant();
+      allow update: if isSignedIn() && (
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'WAITING' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED'] &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.offerSdp is string &&
+          request.resource.data.offerSdp.size() > 0 &&
+          request.resource.data.offerSdp.size() <= 100000 &&
+          request.resource.data.status == 'OFFERED' &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'OFFERED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.answerSdp is string &&
+          request.resource.data.answerSdp.size() > 0 &&
+          request.resource.data.answerSdp.size() <= 100000 &&
+          request.resource.data.status == 'CONNECTED' &&
+          request.resource.data.updatedAt == request.time) ||
+        ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status in ['ACCEPTED', 'OFFERED', 'CONNECTED'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy', 'updatedAt']) &&
+          request.resource.data.status == 'ENDED' &&
+          request.resource.data.endedBy == request.auth.uid &&
+          request.resource.data.updatedAt == request.time)
+      );
+      allow delete: if false;
+
+      match /caller_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+
+      match /callee_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+    }
+
+  }
+}
+) &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() >= 1 &&
+        request.resource.data.displayName.size() <= 80 &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/device_tokens/{tokenId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        request.resource.data.keys().hasAll(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() >= 20 &&
+        request.resource.data.token.size() <= 4096 &&
+        request.resource.data.platform == 'android' &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/communication_settings/{settingsId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        settingsId == 'preferences' &&
+        request.resource.data.keys().hasAll(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.allowMessages is bool &&
+        request.resource.data.allowCalls is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId) && settingsId == 'preferences';
+    }
+
+    match /ai_messages/{messageId} {
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() >= 1 &&
+        request.resource.data.body.size() <= 4000 &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiMessages(request.auth.uid) &&
+        allowsAiMessages(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        resource.data.toUid == request.auth.uid &&
+        resource.data.status == 'PENDING' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.status in ['ACCEPTED', 'DECLINED', 'READ'] &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_calls/{callId} {
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.callType == 'AUDIO' &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiCalls(request.auth.uid) &&
+        allowsAiCalls(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        ((resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED']) ||
+         (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status == 'CANCELLED') ||
+         ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.status == 'ENDED')) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_call_sessions/{callId} {
+      function callInvitation() {
+        return get(/databases/$(database)/documents/ai_calls/$(callId)).data;
+      }
+      function isParticipant() {
+        return isSignedIn() &&
+          (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      }
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.callId == callId &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.status == 'WAITING' &&
+        request.resource.data.offerSdp == null &&
+        request.resource.data.answerSdp == null &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.fromUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.toUid == request.resource.data.toUid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.status == 'PENDING';
+      allow get, list: if isParticipant();
+      allow update: if isSignedIn() && (
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'WAITING' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED'] &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.offerSdp is string &&
+          request.resource.data.offerSdp.size() > 0 &&
+          request.resource.data.offerSdp.size() <= 100000 &&
+          request.resource.data.status == 'OFFERED' &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'OFFERED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.answerSdp is string &&
+          request.resource.data.answerSdp.size() > 0 &&
+          request.resource.data.answerSdp.size() <= 100000 &&
+          request.resource.data.status == 'CONNECTED' &&
+          request.resource.data.updatedAt == request.time) ||
+        ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status in ['ACCEPTED', 'OFFERED', 'CONNECTED'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy', 'updatedAt']) &&
+          request.resource.data.status == 'ENDED' &&
+          request.resource.data.endedBy == request.auth.uid &&
+          request.resource.data.updatedAt == request.time)
+      );
+      allow delete: if false;
+
+      match /caller_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+
+      match /callee_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+    }
+
+  }
+}
+) &&
+        request.resource.data.handle == handle &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() >= 1 &&
+        request.resource.data.displayName.size() <= 80 &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.keys().hasAll(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
+        handle.matches('^[a-z0-9_]{3,24}
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /public_users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if isSignedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasAll(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.handle is string &&
+        request.resource.data.displayName is string &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/device_tokens/{tokenId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        request.resource.data.keys().hasAll(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt']) &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() >= 20 &&
+        request.resource.data.token.size() <= 4096 &&
+        request.resource.data.platform == 'android' &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/communication_settings/{settingsId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        settingsId == 'preferences' &&
+        request.resource.data.keys().hasAll(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.allowMessages is bool &&
+        request.resource.data.allowCalls is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId) && settingsId == 'preferences';
+    }
+
+    match /ai_messages/{messageId} {
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() >= 1 &&
+        request.resource.data.body.size() <= 4000 &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiMessages(request.auth.uid) &&
+        allowsAiMessages(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        resource.data.toUid == request.auth.uid &&
+        resource.data.status == 'PENDING' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.status in ['ACCEPTED', 'DECLINED', 'READ'] &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_calls/{callId} {
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.fromHandle is string && request.resource.data.fromHandle.size() >= 3 && request.resource.data.fromHandle.size() <= 24 &&
+        request.resource.data.fromDisplayName is string && request.resource.data.fromDisplayName.size() >= 1 && request.resource.data.fromDisplayName.size() <= 80 &&
+        request.resource.data.callType == 'AUDIO' &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiCalls(request.auth.uid) &&
+        allowsAiCalls(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        ((resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED']) ||
+         (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status == 'CANCELLED') ||
+         ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.status == 'ENDED')) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_call_sessions/{callId} {
+      function callInvitation() {
+        return get(/databases/$(database)/documents/ai_calls/$(callId)).data;
+      }
+      function isParticipant() {
+        return isSignedIn() &&
+          (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      }
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['callId', 'fromUid', 'toUid', 'status', 'offerSdp', 'answerSdp', 'createdAt', 'updatedAt']) &&
+        request.resource.data.callId == callId &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.status == 'WAITING' &&
+        request.resource.data.offerSdp == null &&
+        request.resource.data.answerSdp == null &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.fromUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.toUid == request.resource.data.toUid &&
+        getAfter(/databases/$(database)/documents/ai_calls/$(callId)).data.status == 'PENDING';
+      allow get, list: if isParticipant();
+      allow update: if isSignedIn() && (
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'WAITING' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED'] &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'ACCEPTED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.offerSdp is string &&
+          request.resource.data.offerSdp.size() > 0 &&
+          request.resource.data.offerSdp.size() <= 100000 &&
+          request.resource.data.status == 'OFFERED' &&
+          request.resource.data.updatedAt == request.time) ||
+        (resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'OFFERED' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerSdp', 'status', 'updatedAt']) &&
+          request.resource.data.answerSdp is string &&
+          request.resource.data.answerSdp.size() > 0 &&
+          request.resource.data.answerSdp.size() <= 100000 &&
+          request.resource.data.status == 'CONNECTED' &&
+          request.resource.data.updatedAt == request.time) ||
+        ((resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid) &&
+          resource.data.status in ['ACCEPTED', 'OFFERED', 'CONNECTED'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy', 'updatedAt']) &&
+          request.resource.data.status == 'ENDED' &&
+          request.resource.data.endedBy == request.auth.uid &&
+          request.resource.data.updatedAt == request.time)
+      );
+      allow delete: if false;
+
+      match /caller_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+
+      match /callee_candidates/{candidateId} {
+        allow create: if isSignedIn() &&
+          get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt']) &&
+          request.resource.data.candidate is string &&
+          request.resource.data.candidate.size() > 0 &&
+          request.resource.data.candidate.size() <= 8000 &&
+          request.resource.data.sdpMid is string &&
+          request.resource.data.sdpMid.size() <= 128 &&
+          request.resource.data.sdpMLineIndex is int &&
+          request.resource.data.sdpMLineIndex >= 0 &&
+          request.resource.data.sdpMLineIndex <= 65535 &&
+          request.resource.data.createdAt == request.time;
+        allow get, list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.fromUid == request.auth.uid ||
+           get(/databases/$(database)/documents/ai_call_sessions/$(callId)).data.toUid == request.auth.uid);
+        allow update, delete: if false;
+      }
+    }
+
+  }
+}
+) &&
+        request.resource.data.handle == handle &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() >= 1 &&
+        request.resource.data.displayName.size() <= 80 &&
         request.resource.data.updatedAt == request.time;
       allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
     }

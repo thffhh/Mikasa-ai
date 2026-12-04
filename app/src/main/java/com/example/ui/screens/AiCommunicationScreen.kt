@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.repository.UserHandleRepository
 import com.example.data.repository.AiCommunicationRepository
 import com.example.data.repository.AiCallSessionRepository
 import com.example.device.VoiceEngine
@@ -51,6 +52,7 @@ import org.webrtc.IceCandidate
 fun AiCommunicationScreen() {
     val context = LocalContext.current
     val repository = remember(context) { AiCommunicationRepository(context) }
+    val handleRepository = remember(context) { UserHandleRepository(context) }
     val aiEngine = remember { MikasaAiEngine() }
     val announcementVoice = remember(context) { VoiceEngine(context) }
     var initialInboxLoaded by remember { mutableStateOf(false) }
@@ -71,6 +73,9 @@ fun AiCommunicationScreen() {
     var allowMessages by remember { mutableStateOf(false) }
     var allowCalls by remember { mutableStateOf(false) }
     var recipientUid by remember { mutableStateOf("") }
+    var recipientHandle by remember { mutableStateOf("") }
+    var ownHandle by remember { mutableStateOf("") }
+    var resolvedRecipientName by remember { mutableStateOf("") }
     var messageBody by remember { mutableStateOf("") }
     var fromCompanion by remember { mutableStateOf("mikasa") }
     var toCompanion by remember { mutableStateOf("mikasa") }
@@ -99,12 +104,12 @@ fun AiCommunicationScreen() {
             newCall != null -> {
                 announcedRequestIds.add(newCall.id)
                 val profile = if (newCall.toCompanionId == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
-                profile to "You have an incoming audio call request from ${newCall.fromCompanionId}. Say accept or reject."
+                profile to "You have an incoming audio call request from ${newCall.fromDisplayName.ifBlank { newCall.fromHandle.ifBlank { "a Mikasa user" } }}. Say accept or reject."
             }
             newMessage != null -> {
                 announcedRequestIds.add(newMessage.id)
                 val profile = if (newMessage.toCompanionId == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
-                profile to "You have a new message request from ${newMessage.fromCompanionId}. Open AI Connections to accept or reject."
+                profile to "You have a new message request from ${newMessage.fromDisplayName.ifBlank { newMessage.fromHandle.ifBlank { "a Mikasa user" } }}. Open AI Connections to accept or reject."
             }
             else -> null
         }
@@ -172,13 +177,50 @@ fun AiCommunicationScreen() {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Contact another user", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
-                    value = recipientUid,
-                    onValueChange = { recipientUid = it.trim() },
-                    label = { Text("Recipient account UID") },
-                    supportingText = { Text("Use a UID shared by that person. There is no public user directory.") },
+                    value = ownHandle,
+                    onValueChange = { ownHandle = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(24) },
+                    label = { Text("Your unique username / nickname") },
+                    supportingText = { Text("3–24 English letters, numbers or _. Each handle can belong to only one account.") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            handleRepository.claimHandle(ownHandle)
+                                .onSuccess { ownHandle = it; status = "Your unique handle @$it is reserved." }
+                                .onFailure { status = it.localizedMessage ?: "Could not reserve this handle." }
+                        }
+                    },
+                    enabled = ownHandle.length >= 3,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save my unique handle") }
+                OutlinedTextField(
+                    value = recipientHandle,
+                    onValueChange = { recipientHandle = it.removePrefix("@").take(24); recipientUid = ""; resolvedRecipientName = "" },
+                    label = { Text("Find user by username or nickname") },
+                    supportingText = { Text("Enter their unique handle, with or without @. No UID sharing needed.") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            handleRepository.findUser(recipientHandle)
+                                .onSuccess { user ->
+                                    recipientUid = user.ownerUid
+                                    resolvedRecipientName = user.displayName
+                                    status = "Found @" + user.handle + " — " + user.displayName + ". You can now message or call."
+                                }
+                                .onFailure { recipientUid = ""; resolvedRecipientName = ""; status = it.localizedMessage ?: "User not found." }
+                        }
+                    },
+                    enabled = recipientHandle.length >= 3,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Find user") }
+                if (recipientUid.isNotBlank()) {
+                    Text("Selected: $resolvedRecipientName · @$recipientHandle")
+                }
                 Text("Your AI")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { fromCompanion = "mikasa" }) { Text(if (fromCompanion == "mikasa") "✓ Mikasa" else "Mikasa") }
@@ -263,7 +305,7 @@ fun AiCommunicationScreen() {
         incomingMessages.take(20).forEach { message ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${message.fromCompanionId} · ${message.fromUid}", style = MaterialTheme.typography.labelMedium)
+                    Text("${message.fromDisplayName.ifBlank { message.fromHandle.ifBlank { message.fromUid } }} · ${message.fromCompanionId}", style = MaterialTheme.typography.labelMedium)
                     Text(message.body)
                     Text("Status: ${message.status}", style = MaterialTheme.typography.labelSmall)
                     if (message.status == "ACCEPTED") {
@@ -322,14 +364,13 @@ fun AiCommunicationScreen() {
         incomingCalls.take(20).forEach { call ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${call.fromCompanionId} · ${call.fromUid}", style = MaterialTheme.typography.labelMedium)
+                    Text("${call.fromDisplayName.ifBlank { call.fromHandle.ifBlank { call.fromUid } }} · ${call.fromCompanionId}", style = MaterialTheme.typography.labelMedium)
                     Text("Audio call invitation · ${call.status}")
                     if (call.status == "ACCEPTED") {
-                        Button(onClick = { activeCallId = call.id; activeCallIsCaller = false }) { Text("Open live audio") }
+                        Button(onClick = { activeCallId = call.id; activeCallIsCaller = false }) {
+                            Text("Open live audio")
+                        }
                     }
-                    if (call.status == "ACCEPTED") {
-                    Button(onClick = { activeCallId = call.id; activeCallIsCaller = true }) { Text("Open live audio") }
-                }
                 if (call.status == "PENDING") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
@@ -360,7 +401,14 @@ fun AiCommunicationScreen() {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Call to ${call.toUid} · ${call.toCompanionId}: ${call.status}")
+                Column {
+                    Text("Call to ${call.toUid} · ${call.toCompanionId}: ${call.status}")
+                    if (call.status == "ACCEPTED") {
+                        Button(onClick = { activeCallId = call.id; activeCallIsCaller = true }) {
+                            Text("Open live audio")
+                        }
+                    }
+                }
                 if (call.status == "PENDING") {
                     Button(onClick = {
                         scope.launch {

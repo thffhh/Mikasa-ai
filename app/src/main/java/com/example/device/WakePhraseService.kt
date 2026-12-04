@@ -45,11 +45,20 @@ object WakePhrasePreferences {
 
 object WakePhraseMatcher {
     fun companionId(spokenText: String): String? {
-        val normalized = spokenText.lowercase().replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-            .replace(Regex("\\s+"), " ").trim()
+        // Normalize Unicode and remove spacing/format marks so Bengali speech
+        // recognizer variants (including invisible joiners) match reliably.
+        val normalized = java.text.Normalizer.normalize(
+            spokenText.lowercase(java.util.Locale.ROOT),
+            java.text.Normalizer.Form.NFC
+        ).replace(Regex("[\\p{P}\\p{S}\\s\\u200B-\\u200D\\uFEFF]+"), "")
+
         return when {
-            normalized.contains("hey mikasa") || normalized.contains("হেই মিকাসা") || normalized.contains("হে মিকাসা") -> "mikasa"
-            normalized.contains("hey eren") || normalized.contains("হেই এরেন") || normalized.contains("হে এরেন") -> "eren"
+            normalized.contains("heymikasa") ||
+                normalized.contains("হেইমিকাসা") ||
+                normalized.contains("হেমিকাসা") -> "mikasa"
+            normalized.contains("heyeren") ||
+                normalized.contains("হেইএরেন") ||
+                normalized.contains("হেএরেন") -> "eren"
             else -> null
         }
     }

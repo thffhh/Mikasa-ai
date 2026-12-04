@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -50,8 +51,8 @@ class MikasaRealtimeNotificationService : Service() {
                     stopSelf()
                     return@launch
                 }
-                subscribe("direct_messages", session.user.id, "to_uid")
-                subscribe("call_invitations", session.user.id, "to_uid")
+                serviceScope.launch { subscribe("direct_messages", session.user.id, "to_uid") }
+                serviceScope.launch { subscribe("call_invitations", session.user.id, "to_uid") }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -62,10 +63,13 @@ class MikasaRealtimeNotificationService : Service() {
     }
 
     private suspend fun subscribe(table: String, userId: String, recipientColumn: String) {
-        SupabaseRealtimeClient(applicationContext)
-            .observeTableChanges(table, userId, event = "INSERT", filterColumn = recipientColumn)
-            .catch { /* Connectivity failures are retried by the Realtime transport. */ }
-            .collect { payload -> showIncoming(table, payload) }
+        val realtime = SupabaseRealtimeClient(applicationContext)
+        while (true) {
+            realtime.observeTableChanges(table, userId, event = "INSERT", filterColumn = recipientColumn)
+                .catch { /* Reconnect below after the current stream ends. */ }
+                .collect { payload -> showIncoming(table, payload) }
+            delay(5_000L)
+        }
     }
 
     private fun showIncoming(table: String, payload: JSONObject) {

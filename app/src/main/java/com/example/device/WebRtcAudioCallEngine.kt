@@ -2,6 +2,7 @@ package com.example.device
 
 import android.content.Context
 import android.media.AudioManager
+import org.webrtc.AudioDeviceModule
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.IceCandidate
@@ -26,7 +27,7 @@ class WebRtcAudioCallEngine(
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
     private val previousAudioMode = audioManager?.mode ?: AudioManager.MODE_NORMAL
     private val previousSpeakerState = audioManager?.isSpeakerphoneOn ?: false
-    private val audioDeviceModule = JavaAudioDeviceModule.builder(appContext).createAudioDeviceModule()
+    private val audioDeviceModule: AudioDeviceModule
     private val factory: PeerConnectionFactory
     private val audioSource: AudioSource
     private val localAudioTrack: AudioTrack
@@ -52,6 +53,7 @@ class WebRtcAudioCallEngine(
 
     init {
         initializeWebRtc(appContext)
+        audioDeviceModule = JavaAudioDeviceModule.builder(appContext).createAudioDeviceModule()
         factory = PeerConnectionFactory.builder()
             .setAudioDeviceModule(audioDeviceModule)
             .createPeerConnectionFactory()

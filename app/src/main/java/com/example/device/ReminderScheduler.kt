@@ -77,7 +77,7 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Mikasa reminder")
             .setContentText(title.take(180))
             .setStyle(NotificationCompat.BigTextStyle().bigText(title.take(500)))
@@ -119,12 +119,14 @@ object ReminderScheduler {
     }
 }
 
+class ReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) ReminderScheduler.rescheduleAll(context)
+    }
+}
+
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
-            ReminderScheduler.rescheduleAll(context)
-            return
-        }
         if (intent?.action == ReminderScheduler.ACTION_SHOW) {
             val id = intent.getLongExtra(ReminderScheduler.EXTRA_ID, -1L)
             val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()

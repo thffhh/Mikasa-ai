@@ -223,3 +223,139 @@ exports.getTurnCredentials = onRequest(
     }
   }
 );
+
+
+// OpenAI conversation requests are authenticated by Firebase ID tokens.
+// The API key is stored only in Firebase Secret Manager, never in the Android app.
+const openAiApiKey = defineSecret("OPENAI_API_KEY");
+
+exports.chatWithOpenAI = onRequest(
+  {
+    region: "us-central1",
+    secrets: [openAiApiKey],
+    cors: false,
+    maxInstances: 20,
+    timeoutSeconds: 75,
+    memory: "256MiB",
+  },
+  async (req, res) => {
+    res.set("Cache-Control", "no-store, max-age=0");
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "POST required." });
+      return;
+    }
+
+    const authorization = req.get("Authorization") || "";
+    const match = authorization.match(/^Bearer\\s+(.+)$/i);
+    if (!match) {
+      res.status(401).json({ error: "Sign in to continue." });
+      return;
+    }
+
+    try {
+      const decoded = await getAuth().verifyIdToken(match[1]);
+      const user = await getAuth().getUser(decoded.uid);
+      if (user.disabled) {
+        res.status(403).json({ error: "This account is disabled." });
+        return;
+      }
+
+      const body = req.body || {};
+      const systemPrompt = typeof body.systemPrompt === "string" ? body.systemPrompt : "";
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
+      if (!prompt || prompt.length > 5000 || systemPrompt.length > 7000) {
+        res.status(400).json({ error: "Conversation input is empty or too long." });
+        return;
+      }
+      const cleanHistory = history.map((item) => ({
+        role: item && item.role === "assistant" ? "assistant" : "user",
+        content: typeof (item && item.content) === "string" ? item.content.slice(0, 4000) : "",
+      })).filter((item) => item.content.length > 0);
+      const totalChars = systemPrompt.length + prompt.length +
+        cleanHistory.reduce((sum, item) => sum + item.content.length, 0);
+      if (totalChars > 24000) {
+        res.status(413).json({ error: "Conversation context is too large. Start a new chat or shorten the history." });
+        return;
+      }
+
+      const apiKey = openAiApiKey.value();
+      if (!apiKey) {
+        logger.error("OPENAI_API_KEY secret is not configured.");
+        res.status(503).json({ error: "OpenAI is not configured on the server yet." });
+        return;
+      }
+
+      // Per-account daily cap protects the owner's API budget from runaway usage.
+      const day = new Date().toISOString().slice(0, 10);
+      const usageRef = db.collection("_openai_usage").doc(decoded.uid);
+      await db.runTransaction(async (tx) => {
+        const prior = await tx.get(usageRef);
+        const data = prior.exists ? prior.data() : {};
+        const count = data.day === day ? (data.count || 0) : 0;
+        if (count >= 60) {
+          const error = new Error("Daily AI chat limit reached. Please try again tomorrow.");
+          error.code = "RESOURCE_EXHAUSTED";
+          throw error;
+        }
+        tx.set(usageRef, { day, count: count + 1, updatedAt: new Date() }, { merge: true });
+      });
+
+      const input = [
+        ...cleanHistory,
+        { role: "user", content: prompt },
+      ];
+      const openAiResponse = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "gpt-6.2-astra",
+          instructions: systemPrompt || "You are a helpful conversational AI companion.",
+          input,
+          max_output_tokens: 1200,
+        }),
+      });
+
+      const responseBody = await openAiResponse.json().catch(() => ({}));
+      if (!openAiResponse.ok) {
+        logger.error("OpenAI API request failed.", {
+          status: openAiResponse.status,
+          code: responseBody.error && responseBody.error.code,
+        });
+        const status = openAiResponse.status === 429 ? 429 : 502;
+        res.status(status).json({
+          error: openAiResponse.status === 429
+            ? "OpenAI rate limit or account quota reached. Try again later."
+            : "OpenAI could not complete this response. Check the server API configuration.",
+        });
+        return;
+      }
+
+      const text = Array.isArray(responseBody.output)
+        ? responseBody.output
+          .filter((item) => item && item.type === "message" && Array.isArray(item.content))
+          .flatMap((item) => item.content)
+          .filter((item) => item && item.type === "output_text" && typeof item.text === "string")
+          .map((item) => item.text)
+          .join("\\n")
+        : "";
+      if (!text.trim()) {
+        res.status(502).json({ error: "OpenAI returned an empty response." });
+        return;
+      }
+      res.status(200).json({ text });
+    } catch (error) {
+      if (error && error.code === "RESOURCE_EXHAUSTED") {
+        res.status(429).json({ error: error.message });
+        return;
+      }
+      logger.error("OpenAI conversation endpoint failed.", {
+        message: error && error.message,
+      });
+      res.status(401).json({ error: "Could not authenticate or process this conversation." });
+    }
+  }
+);

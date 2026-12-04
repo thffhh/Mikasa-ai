@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -55,6 +56,7 @@ fun NotificationIntelligenceScreen() {
     val digest by NotificationDigestStore.items.collectAsState()
     var apps by remember { mutableStateOf<List<DiscoveredDeviceApp>>(emptyList()) }
     var selected by remember { mutableStateOf(NotificationIntelligenceStore.allowedPackages(context)) }
+    var priorities by remember { mutableStateOf(NotificationIntelligenceStore.priorities(context)) }
     var status by remember { mutableStateOf("") }
     var accessEnabled by remember { mutableStateOf(false) }
     val savedQuiet = remember { NotificationIntelligenceStore.quietHours(context) }
@@ -151,6 +153,7 @@ fun NotificationIntelligenceScreen() {
                         onClick = {
                             NotificationIntelligenceStore.saveQuietHours(context, quietEnabled, quietStart, quietEnd)
                             NotificationIntelligenceStore.saveAllowedPackages(context, selected)
+                            NotificationIntelligenceStore.savePriorities(context, priorities)
                             status = "Notification preferences saved."
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -178,12 +181,22 @@ fun NotificationIntelligenceScreen() {
                                 Text(app.packageName, color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                             }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("NORMAL" to "Normal", "IMPORTANT" to "Important", "MUTED" to "Mute").forEach { (key, label) ->
+                                FilterChip(
+                                    selected = (priorities[app.packageName] ?: "NORMAL") == key,
+                                    onClick = { priorities = priorities + (app.packageName to key) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
                     }
                     Button(
                         onClick = {
                             NotificationIntelligenceStore.saveAllowedPackages(context, selected)
                             NotificationIntelligenceStore.saveQuietHours(context, quietEnabled, quietStart, quietEnd)
-                            status = "Saved ${selected.size} selected apps."
+                            NotificationIntelligenceStore.savePriorities(context, priorities)
+                            status = "Saved ${selected.size} selected apps and notification priorities."
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Save selected apps") }
@@ -209,7 +222,7 @@ fun NotificationIntelligenceScreen() {
             } else {
                 items(digest, key = { it.id }) { item ->
                     GlassCard(accentColor = MikasaCrimson) {
-                        Text(item.appName, color = ElectricCyan, style = MaterialTheme.typography.labelSmall)
+                        Text("${item.appName} · ${item.priority}", color = ElectricCyan, style = MaterialTheme.typography.labelSmall)
                         Text(item.title.ifBlank { "Notification" }, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                         if (item.text.isNotBlank()) Text(item.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                         Text(SimpleDateFormat("HH:mm · dd MMM", Locale.getDefault()).format(Date(item.postedAtMillis)), color = TextSecondary, style = MaterialTheme.typography.labelSmall)

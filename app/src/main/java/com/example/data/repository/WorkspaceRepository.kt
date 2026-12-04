@@ -1023,7 +1023,7 @@ class WorkspaceRepository(
 
             val collectionNames = listOf(
                 "memories", "workspace_apps", "workspace_windows", "projects",
-                "tasks", "media_history", "action_logs", "library_items"
+                "tasks", "media_history", "action_logs", "library_items", "communication_settings"
             )
             collectionNames.forEach { collectionName ->
                 val docs = userDoc(uid).collection(collectionName).get().await()

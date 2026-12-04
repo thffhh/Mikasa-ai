@@ -760,19 +760,19 @@ class MikasaViewModel(
                     _statusBanner.value = msg
                 }
                 "call_control" -> {
-                    val action = runCatching {
+                    val callCommand = runCatching {
                         ActiveCallCommand.valueOf(action.payload["action"].orEmpty())
                     }.getOrNull()
-                    val sent = action?.let(ActiveCallCommandBus::dispatch) == true
+                    val sent = callCommand?.let(ActiveCallCommandBus::dispatch) == true
                     val msg = if (sent) {
-                        "Call control sent: ${action!!.name.lowercase().replace('_', ' ')}."
+                        "Call control sent: ${callCommand!!.name.lowercase().replace('_', ' ')}."
                     } else {
                         "No active live-call screen is listening for controls."
                     }
                     repository.logDeviceAction(
                         companion.id,
                         raw,
-                        action?.name ?: "call_control",
+                        callCommand?.name ?: "call_control",
                         if (sent) "EXECUTED" else "NO_OP",
                         msg
                     )

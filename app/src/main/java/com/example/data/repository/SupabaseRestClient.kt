@@ -28,6 +28,9 @@ class SupabaseRestClient(
     private val secrets = SecureSecretStore(context.applicationContext)
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
+    fun currentUserId(): String = secrets.get(USER_ID)
+        ?: throw IllegalStateException("Signed-in Supabase user is missing.")
+
     suspend fun select(
         table: String,
         filters: Map<String, String> = emptyMap(),
@@ -138,5 +141,6 @@ class SupabaseRestClient(
 
     private companion object {
         const val ACCESS_TOKEN = "supabase_access_token"
+        const val USER_ID = "supabase_user_id"
     }
 }

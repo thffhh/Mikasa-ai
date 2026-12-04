@@ -508,7 +508,7 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                 WakePhraseSettingsScreen()
                             }
                             composable("privacy") {
-                                PrivacyCenterScreen()
+                                PrivacyCenterScreen(viewModel = viewModel)
                             }
                             composable("mission") {
                                 MissionPlannerScreen(viewModel = viewModel)

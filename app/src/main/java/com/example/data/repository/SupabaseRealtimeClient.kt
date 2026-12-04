@@ -132,7 +132,7 @@ class SupabaseRealtimeClient(
                         "phx_reply" -> {
                             val status = payload.optString("status")
                             if (status == "error") {
-                                output.close(IOException(
+                                output.output.close(IOException(
                                     payload.optJSONObject("response")?.optString("reason")
                                         ?: "Supabase Realtime subscription was rejected."
                                 ))
@@ -143,21 +143,21 @@ class SupabaseRealtimeClient(
                         }
                         "system" -> {
                             if (payload.optString("status") == "error") {
-                                close(IOException(payload.optString("message", "Realtime connection error.")))
+                                output.close(IOException(payload.optString("message", "Realtime connection error.")))
                             }
                         }
                     }
-                }.onFailure { output.close(IOException("Invalid Supabase Realtime frame.", it)) }
+                }.onFailure { output.output.close(IOException("Invalid Supabase Realtime frame.", it)) }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 heartbeatJob?.cancel()
-                close(IOException("Supabase Realtime disconnected.", t))
+                output.close(IOException("Supabase Realtime disconnected.", t))
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 heartbeatJob?.cancel()
-                close(IOException("Supabase Realtime closed ($code): $reason"))
+                output.close(IOException("Supabase Realtime closed ($code): $reason"))
             }
         })
 

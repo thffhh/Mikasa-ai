@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.device.AppDiscoveryEngine
 import com.example.data.model.DiscoveredDeviceApp
+import com.example.device.NotificationDigestItem
 import com.example.device.NotificationDigestStore
 import com.example.device.NotificationIntelligenceService
 import com.example.device.NotificationIntelligenceStore
@@ -46,18 +49,20 @@ import com.example.ui.theme.MikasaCrimson
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.viewmodel.MikasaViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun NotificationIntelligenceScreen() {
+fun NotificationIntelligenceScreen(viewModel: MikasaViewModel) {
     val context = LocalContext.current
     val digest by NotificationDigestStore.items.collectAsState()
     var apps by remember { mutableStateOf<List<DiscoveredDeviceApp>>(emptyList()) }
     var selected by remember { mutableStateOf(NotificationIntelligenceStore.allowedPackages(context)) }
     var priorities by remember { mutableStateOf(NotificationIntelligenceStore.priorities(context)) }
     var status by remember { mutableStateOf("") }
+    var summaryCandidate by remember { mutableStateOf<NotificationDigestItem?>(null) }
     var accessEnabled by remember { mutableStateOf(false) }
     val savedQuiet = remember { NotificationIntelligenceStore.quietHours(context) }
     var quietEnabled by remember { mutableStateOf(savedQuiet.first) }
@@ -226,6 +231,11 @@ fun NotificationIntelligenceScreen() {
                         Text(item.title.ifBlank { "Notification" }, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                         if (item.text.isNotBlank()) Text(item.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                         Text(SimpleDateFormat("HH:mm · dd MMM", Locale.getDefault()).format(Date(item.postedAtMillis)), color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                        if (item.text.isNotBlank()) {
+                            OutlinedButton(onClick = { summaryCandidate = item }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Ask Mikasa to summarize")
+                            }
+                        }
                     }
                 }
             }
@@ -239,6 +249,30 @@ fun NotificationIntelligenceScreen() {
                     )
                 }
             }
+
+    summaryCandidate?.let { item ->
+        AlertDialog(
+            onDismissRequest = { summaryCandidate = null },
+            title = { Text("Send notification to AI?") },
+            text = {
+                Text(
+                    "The notification title and text from ${item.appName} will be sent to your selected AI provider for a summary. Continue only if you are comfortable sharing this content."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val prompt = "Summarize this notification from ${item.appName}. Title: ${item.title}. Message: ${item.text}"
+                        summaryCandidate = null
+                        viewModel.sendChatMessage(prompt, speakAloud = false)
+                    }
+                ) { Text("Send to Mikasa/Eren") }
+            },
+            dismissButton = {
+                TextButton(onClick = { summaryCandidate = null }) { Text("Cancel") }
+            }
+        )
+    }
         }
     }
 }

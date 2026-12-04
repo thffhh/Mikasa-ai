@@ -63,3 +63,21 @@
 - No hidden microphone, camera, screen, notification, or location collection.
 - Do not claim full-phone control or bypass another app's sandbox, permissions, DRM or security.
 - Build in small independently testable phases. The roadmap is a backlog, not a claim that every feature already exists.
+
+
+## Delivery status — 2026-12-04
+
+The following items have initial implementation in the active feature branches; they are not yet merged into main:
+
+- **Local reminders:** Reminder Center UI, on-device persistence, AlarmManager delivery, reboot rescheduling, delete action, and explicit date/time voice-command routing. Delivery is best-effort under Android Doze/battery rules, not exact alarms.
+- **Notification intelligence:** explicit Android Notification Access, per-app allowlist, and a capped in-memory digest. No notification content is sent to cloud AI or Firebase.
+
+The following roadmap items remain incomplete and must not be presented as available:
+
+- **AI-to-AI live calls:** WebRTC media/signaling, TURN relay configuration, foreground call service, and real speaker/mute/hold/resume/end controls.
+- **AI-to-AI background alerts:** push delivery and announcements while the app is not open.
+- **Wake word:** an on-device keyword-spotting engine, visible foreground microphone indicator, opt-in flow, disable control, and battery testing.
+- **Notification intelligence:** quiet hours, priority rules, background push announcements, and user-triggered AI summaries.
+- **Production hardening:** deployed Firestore rules, backend rate limits/blocking, Android 11 physical-device validation, and signed release APK.
+
+Do not infer that creating a PR or passing CI means the user's Firebase project has been configured or the app has been tested on their phone.

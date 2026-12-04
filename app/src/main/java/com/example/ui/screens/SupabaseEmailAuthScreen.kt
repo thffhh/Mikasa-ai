@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.repository.SupabaseAuthClient
 import com.example.data.repository.SupabaseAuthResult
 import com.example.data.repository.SupabaseAuthSession
+import com.example.device.MikasaRealtimeNotificationService
 import kotlinx.coroutines.launch
 
 /**
@@ -60,6 +61,7 @@ fun SupabaseEmailAuthScreen(
         try {
             val restored = client.restoreSession()
             if (restored != null) {
+                MikasaRealtimeNotificationService.start(context)
                 onAuthenticated(restored)
             }
         } catch (error: Exception) {
@@ -135,7 +137,10 @@ fun SupabaseEmailAuthScreen(
                             client.signIn(email, password)
                         }
                         when (result) {
-                            is SupabaseAuthResult.Authenticated -> onAuthenticated(result.session)
+                            is SupabaseAuthResult.Authenticated -> {
+                                MikasaRealtimeNotificationService.start(context)
+                                onAuthenticated(result.session)
+                            }
                             is SupabaseAuthResult.EmailConfirmationRequired -> {
                                 message = "Account created. Check your email and confirm it before signing in."
                             }

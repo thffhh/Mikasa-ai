@@ -449,7 +449,7 @@ service cloud.firestore {
     // Public handle lookup exposes only a chosen handle and display name.
     match /user_handles/{handle} {
       allow get: if isSignedIn();
-      allow list: if false;
+      allow list: if isAdmin();
       allow create: if isSignedIn() &&
         request.resource.data.keys().hasAll(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
         request.resource.data.keys().hasOnly(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&

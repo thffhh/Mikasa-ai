@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -50,7 +51,7 @@ class SupabaseRealtimeClient(
         return flow {
             val session = SupabaseAuthClient(appContext).restoreSession()
                 ?: throw IllegalStateException("Sign in to Mikasa before subscribing to Realtime.")
-            emitAllChanges(table, userId, event, session.accessToken)
+            emitAll(connect(table, userId, event, session.accessToken))
         }.retryWhen { cause, attempt ->
             if (cause is IOException && attempt < 5) {
                 delay((1_000L shl attempt.toInt().coerceIn(0, 4)))
@@ -61,23 +62,14 @@ class SupabaseRealtimeClient(
         }
     }
 
-    private suspend fun kotlinx.coroutines.flow.FlowCollector<JSONObject>.emitAllChanges(
-        table: String,
-        userId: String,
-        event: String,
-        accessToken: String
-    ) {
-        kotlinx.coroutines.flow.emitAll(
-            connect(table, userId, event, accessToken)
-        )
-    }
-
     private fun connect(
         table: String,
         userId: String,
         event: String,
         accessToken: String
     ): Flow<JSONObject> = callbackFlow {
+        val output = this
+        val scope = this
         val topic = "realtime:public:$table"
         val url = (SupabaseAuthConfig.PROJECT_URL + "/realtime/v1/websocket").toHttpUrl()
             .newBuilder()
@@ -116,7 +108,7 @@ class SupabaseRealtimeClient(
                         .toString()
                 )
 
-                heartbeatJob = launch(Dispatchers.IO) {
+                heartbeatJob = scope.launch(Dispatchers.IO) {
                     while (true) {
                         delay(25_000L)
                         webSocket.send(
@@ -140,14 +132,14 @@ class SupabaseRealtimeClient(
                         "phx_reply" -> {
                             val status = payload.optString("status")
                             if (status == "error") {
-                                close(IOException(
+                                output.close(IOException(
                                     payload.optJSONObject("response")?.optString("reason")
                                         ?: "Supabase Realtime subscription was rejected."
                                 ))
                             }
                         }
                         "postgres_changes" -> {
-                            trySend(payload)
+                            output.trySend(payload)
                         }
                         "system" -> {
                             if (payload.optString("status") == "error") {
@@ -155,7 +147,7 @@ class SupabaseRealtimeClient(
                             }
                         }
                     }
-                }.onFailure { close(IOException("Invalid Supabase Realtime frame.", it)) }
+                }.onFailure { output.close(IOException("Invalid Supabase Realtime frame.", it)) }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {

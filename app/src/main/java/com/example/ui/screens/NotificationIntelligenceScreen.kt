@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.device.AppDiscoveryEngine
-import com.example.device.DiscoveredDeviceApp
+import com.example.data.model.DiscoveredDeviceApp
 import com.example.device.NotificationDigestStore
 import com.example.device.NotificationIntelligenceService
 import com.example.device.NotificationIntelligenceStore

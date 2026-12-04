@@ -42,16 +42,20 @@ class SupabaseRealtimeClient(
     fun observeTableChanges(
         table: String,
         userId: String,
-        event: String = "*"
+        event: String = "*",
+        filterColumn: String? = "user_id"
     ): Flow<JSONObject> {
         require(table.matches(Regex("^[a-z_]{1,64}$"))) { "Invalid Realtime table." }
         require(userId.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid user ID." }
         require(event in setOf("*", "INSERT", "UPDATE", "DELETE")) { "Invalid Realtime event." }
+        require(filterColumn == null || filterColumn.matches(Regex("^[a-z_]{1,64}$"))) {
+            "Invalid Realtime filter column."
+        }
 
         return flow {
             val session = SupabaseAuthClient(appContext).restoreSession()
                 ?: throw IllegalStateException("Sign in to Mikasa before subscribing to Realtime.")
-            emitAll(connect(table, userId, event, session.accessToken))
+            emitAll(connect(table, userId, event, filterColumn, session.accessToken))
         }.retryWhen { cause, attempt ->
             if (cause is IOException && attempt < 5) {
                 delay((1_000L shl attempt.toInt().coerceIn(0, 4)))
@@ -66,6 +70,7 @@ class SupabaseRealtimeClient(
         table: String,
         userId: String,
         event: String,
+        filterColumn: String?,
         accessToken: String
     ): Flow<JSONObject> = callbackFlow {
         val output = this
@@ -84,13 +89,12 @@ class SupabaseRealtimeClient(
 
         socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                val postgresChanges = JSONArray().put(
-                    JSONObject()
-                        .put("event", event)
-                        .put("schema", "public")
-                        .put("table", table)
-                        .put("filter", "user_id=eq.$userId")
-                )
+                val changeConfig = JSONObject()
+                    .put("event", event)
+                    .put("schema", "public")
+                    .put("table", table)
+                filterColumn?.let { changeConfig.put("filter", "$it=eq.$userId") }
+                val postgresChanges = JSONArray().put(changeConfig)
                 val joinPayload = JSONObject()
                     .put("config", JSONObject()
                         .put("broadcast", JSONObject().put("ack", false).put("self", false))

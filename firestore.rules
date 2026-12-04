@@ -510,7 +510,7 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         isValidId(messageId) &&
         request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
-        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
         request.resource.data.fromUid == request.auth.uid &&
         request.resource.data.toUid is string &&
         request.resource.data.toUid.size() >= 1 &&
@@ -543,7 +543,7 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         isValidId(callId) &&
         request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
-        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
         request.resource.data.fromUid == request.auth.uid &&
         request.resource.data.toUid is string &&
         request.resource.data.toUid.size() >= 1 &&

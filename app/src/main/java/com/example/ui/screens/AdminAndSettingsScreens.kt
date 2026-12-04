@@ -590,6 +590,16 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
             }
 
             item {
+                GlassCard(accentColor = NeonEmerald) {
+                    Text("OPENAI CONVERSATION ENGINE", style = MaterialTheme.typography.labelSmall, color = NeonEmerald)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Mikasa and Eren text conversations use the OpenAI Responses API through the protected Firebase backend.", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                    Text("Model: gpt-6.2-astra · Up to 60 requests per account per UTC day · API key stored in Firebase Secret Manager, never in this APK.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("To activate or rotate the key, use the secure setup steps in docs/OPENAI_SETUP.md. OpenAI API billing is separate from ChatGPT.", color = AmberSignal, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            item {
                 GlassCard(accentColor = ElectricCyan) {
                     Text("AI MODEL ROUTING & FEATURE FLAGS", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
                     Spacer(modifier = Modifier.height(8.dp))

@@ -41,21 +41,10 @@
 - The user can mute their microphone or end the call at any time.
 
 
-## Configure Cloudflare TURN
+## STUN-only mode (no TURN)
 
-1. In Cloudflare Dashboard, open **Realtime → TURN Server** and create a TURN key (or create one using the Cloudflare Realtime API).
-2. Copy the returned TURN key ID and secret immediately; the secret is shown only when created.
-3. From the Firebase project directory, set the two secrets interactively:
-   ```bash
-   firebase functions:secrets:set TURN_KEY_ID
-   firebase functions:secrets:set TURN_KEY_API_TOKEN
-   ```
-   Enter the Cloudflare TURN key ID for the first prompt and the TURN key secret for the second.
-4. Deploy the HTTPS function together with the push triggers:
-   ```bash
-   firebase deploy --only functions:getTurnCredentials,functions:notifyAiMessageRequest,functions:notifyAiCallRequest
-   ```
-5. Confirm the Firebase Functions region matches `firebase_functions_region` in Android resources.
-6. Start a call on two devices using different networks. The UI should show that relay credentials were obtained before SDP negotiation.
-
-The endpoint requires a valid Firebase ID token, returns no-store responses, and requests one-hour temporary credentials. It must be deployed to the same Firebase project as the app.
+- The Android peer connection uses public Google STUN endpoints configured in `WebRtcAudioCallEngine`.
+- No TURN credentials, TURN provider account, TURN server, or TURN relay is used by the Android calling flow.
+- Firebase Firestore remains the signaling channel for SDP offers/answers and ICE candidates; STUN does not replace signaling.
+- Direct peer-to-peer media works only when both networks allow a viable NAT traversal path. Calls may fail on symmetric NAT, carrier-grade NAT, restrictive firewalls, or some mobile networks. There is no relay fallback in this mode.
+- Test two physical Android devices on different mobile/Wi-Fi networks. The UI must report connection failure clearly rather than implying the call connected.

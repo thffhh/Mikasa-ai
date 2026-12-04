@@ -179,3 +179,10 @@ All entries above remain in the product backlog. They are not all implemented to
 - Cloud functions and Firestore rules are not deployed. Live WebRTC calling, dedicated DSP wake word, autonomous multi-step execution, full account deletion and physical Android 11 tests remain incomplete.
 
 - Notification Intelligence extension: per-app Normal/Important/Muted priority and an explicit confirmation dialog before selected notification text is sent to AI for a summary.
+
+
+## Phone agent controls added in live-call phase
+
+- Confirmation-gated one-step scroll forward/back and Android Back.
+- These actions require fresh visible screen context and the user-enabled Accessibility service.
+- Every action is logged; no send/submit/purchase/delete action is added.

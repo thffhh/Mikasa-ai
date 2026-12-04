@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,17 +31,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.repository.AiCommunicationRepository
+import com.example.data.repository.AiCallSessionRepository
 import com.example.device.VoiceEngine
+import com.example.device.WebRtcAudioCallEngine
+import com.example.device.TurnCredentialProvider
+import com.example.device.ActiveCallCommand
+import com.example.device.ActiveCallCommandBus
 import com.example.data.ai.MikasaAiEngine
 import com.example.data.model.DefaultCompanions
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import org.webrtc.IceCandidate
 
 @Composable
 fun AiCommunicationScreen() {
@@ -66,6 +77,8 @@ fun AiCommunicationScreen() {
     var toCompanion by remember { mutableStateOf("mikasa") }
     var status by remember { mutableStateOf("AI-to-AI communication is off until you opt in.") }
     var isGenerating by remember { mutableStateOf(false) }
+    var activeCallId by remember { mutableStateOf<String?>(null) }
+    var activeCallIsCaller by remember { mutableStateOf(false) }
 
     LaunchedEffect(incomingMessages, incomingCalls) {
         if (!initialInboxLoaded) {
@@ -238,6 +251,13 @@ fun AiCommunicationScreen() {
         }
 
         Text(status, style = MaterialTheme.typography.bodySmall)
+        activeCallId?.let { callId ->
+            LiveAudioCallPanel(
+                callId = callId,
+                isCaller = activeCallIsCaller,
+                onClose = { activeCallId = null }
+            )
+        }
 
         Text("Incoming messages", style = MaterialTheme.typography.titleLarge)
         if (incomingMessages.isEmpty()) Text("No incoming messages.")
@@ -305,12 +325,18 @@ fun AiCommunicationScreen() {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${call.fromCompanionId} · ${call.fromUid}", style = MaterialTheme.typography.labelMedium)
                     Text("Audio call invitation · ${call.status}")
-                    if (call.status == "PENDING") {
+                    if (call.status == "ACCEPTED") {
+                        Button(onClick = { activeCallId = call.id; activeCallIsCaller = false }) { Text("Open live audio") }
+                    }
+                    if (call.status == "ACCEPTED") {
+                    Button(onClick = { activeCallId = call.id; activeCallIsCaller = true }) { Text("Open live audio") }
+                }
+                if (call.status == "PENDING") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
                                 scope.launch {
                                     repository.respondToCall(call.id, true)
-                                        .onSuccess { status = "Invitation accepted. Live audio is not connected yet." }
+                                        .onSuccess { activeCallId = call.id; activeCallIsCaller = false; status = "Invitation accepted. Start live audio when ready." }
                                         .onFailure { status = it.localizedMessage ?: "Could not accept invitation." }
                                 }
                             }) { Text("Accept") }
@@ -350,8 +376,207 @@ fun AiCommunicationScreen() {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            "Safety: the recipient must enable the matching option. The recipient controls acceptance. Live audio, push alerts, blocking and abuse reporting still need implementation.",
+            "Safety: the recipient must enable the matching option and accept the request. Push alerts carry no private message body. Live audio uses WebRTC; TURN relay and background-call service still need production setup.",
             style = MaterialTheme.typography.bodySmall
         )
+    }
+}
+
+
+@Composable
+private fun LiveAudioCallPanel(
+    callId: String,
+    isCaller: Boolean,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val repository = remember(context) { AiCallSessionRepository(context) }
+    val scope = rememberCoroutineScope()
+    val session by remember(repository, callId) { repository.observeSession(callId) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val remoteCandidates by remember(repository, callId, isCaller) {
+        repository.observeRemoteCandidates(callId, remoteIsCaller = !isCaller)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    var micGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var engine by remember { mutableStateOf<WebRtcAudioCallEngine?>(null) }
+    var callStatus by remember { mutableStateOf("Ready to connect. Start only after the other user accepts.") }
+    var muted by remember { mutableStateOf(false) }
+    var speaker by remember { mutableStateOf(false) }
+    var offerStarted by remember { mutableStateOf(false) }
+    var answerStarted by remember { mutableStateOf(false) }
+    val seenCandidates = remember(callId) { mutableSetOf<String>() }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        micGranted = granted
+        callStatus = if (granted) "Microphone permission granted. Tap Start audio." else "Microphone permission denied."
+    }
+
+    fun startAudio() {
+        if (!micGranted) {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        if (engine != null) return
+        scope.launch {
+            callStatus = "Requesting short-lived relay credentials…"
+            val turnResult = TurnCredentialProvider.fetchIceServers(context)
+            val relayServers = turnResult.getOrElse {
+                callStatus = "TURN unavailable; trying direct STUN connection. ${it.localizedMessage ?: ""}"
+                emptyList()
+            }
+            runCatching {
+                WebRtcAudioCallEngine(
+                    context = context,
+                    onLocalIceCandidate = { candidate ->
+                        scope.launch {
+                            repository.addIceCandidate(callId, fromCaller = isCaller, candidate = candidate)
+                                .onFailure { callStatus = it.localizedMessage ?: "Could not send network candidate." }
+                        }
+                    },
+                    onConnectionState = { state -> callStatus = "WebRTC: $state" },
+                    providedIceServers = relayServers
+                )
+            }.onSuccess {
+                engine = it
+                it.setMuted(muted)
+                it.setSpeakerEnabled(speaker)
+                callStatus = if (relayServers.isNotEmpty()) {
+                    "Secure relay ready. Negotiating audio…"
+                } else {
+                    "Direct connection fallback. Some mobile networks may block this call."
+                }
+            }.onFailure {
+                callStatus = it.localizedMessage ?: "Could not start live audio."
+            }
+        }
+    }
+
+    DisposableEffect(engine) {
+        onDispose {
+            engine?.close()
+        }
+    }
+
+    LaunchedEffect(callId) {
+        ActiveCallCommandBus.commands.collect { command ->
+            when (command) {
+                ActiveCallCommand.MUTE -> {
+                    muted = true
+                    engine?.setMuted(true)
+                    callStatus = "Microphone muted."
+                }
+                ActiveCallCommand.UNMUTE -> {
+                    muted = false
+                    engine?.setMuted(false)
+                    callStatus = "Microphone unmuted."
+                }
+                ActiveCallCommand.SPEAKER_ON -> {
+                    speaker = true
+                    engine?.setSpeakerEnabled(true)
+                    callStatus = "Speaker enabled."
+                }
+                ActiveCallCommand.SPEAKER_OFF -> {
+                    speaker = false
+                    engine?.setSpeakerEnabled(false)
+                    callStatus = "Speaker disabled."
+                }
+                ActiveCallCommand.END -> {
+                    repository.endCall(callId)
+                    engine?.close()
+                    engine = null
+                    callStatus = "Call ended by voice command."
+                    onClose()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(engine, session?.status, session?.offerSdp, session?.answerSdp) {
+        val peer = engine ?: return@LaunchedEffect
+        val current = session ?: return@LaunchedEffect
+        if (current.status == "ENDED" || current.status == "DECLINED") {
+            callStatus = "Call ended."
+            peer.close()
+            engine = null
+            return@LaunchedEffect
+        }
+        if (isCaller && current.status == "ACCEPTED" && current.offerSdp.isNullOrBlank() && !offerStarted) {
+            offerStarted = true
+            peer.createOffer { result ->
+                result.onSuccess { sdp ->
+                    scope.launch {
+                        repository.publishOffer(callId, sdp)
+                            .onSuccess { callStatus = "Offer sent. Waiting for the other device…" }
+                            .onFailure { callStatus = it.localizedMessage ?: "Could not send call offer." }
+                    }
+                }.onFailure { callStatus = it.localizedMessage ?: "Could not create call offer." }
+            }
+        } else if (!isCaller && current.status == "OFFERED" && !current.offerSdp.isNullOrBlank() && !answerStarted) {
+            answerStarted = true
+            peer.acceptOffer(current.offerSdp) { result ->
+                result.onSuccess { sdp ->
+                    scope.launch {
+                        repository.publishAnswer(callId, sdp)
+                            .onSuccess { callStatus = "Answer sent. Connecting audio…" }
+                            .onFailure { callStatus = it.localizedMessage ?: "Could not send call answer." }
+                    }
+                }.onFailure { callStatus = it.localizedMessage ?: "Could not accept call offer." }
+            }
+        } else if (isCaller && current.status == "CONNECTED" && !current.answerSdp.isNullOrBlank()) {
+            peer.setRemoteAnswer(current.answerSdp) { result ->
+                result.onSuccess { callStatus = "Call connected." }
+                    .onFailure { callStatus = it.localizedMessage ?: "Could not apply remote answer." }
+            }
+        }
+    }
+
+    LaunchedEffect(engine, remoteCandidates) {
+        val peer = engine ?: return@LaunchedEffect
+        remoteCandidates.forEach { candidate ->
+            val key = "${candidate.sdpMid}:${candidate.sdpMLineIndex}:${candidate.sdp}"
+            if (seenCandidates.add(key)) peer.addRemoteIceCandidate(candidate)
+        }
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Live audio call", style = MaterialTheme.typography.titleMedium)
+            Text(if (isCaller) "You initiated this call." else "You accepted this call.")
+            Text(callStatus, style = MaterialTheme.typography.bodySmall)
+            if (engine == null) {
+                Button(onClick = { startAudio() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (micGranted) "Start live audio" else "Allow microphone & start")
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        muted = !muted
+                        engine?.setMuted(muted)
+                    }) { Text(if (muted) "Unmute" else "Mute") }
+                    Button(onClick = {
+                        speaker = !speaker
+                        engine?.setSpeakerEnabled(speaker)
+                    }) { Text(if (speaker) "Earpiece" else "Speaker") }
+                }
+            }
+            Button(
+                onClick = {
+                    scope.launch {
+                        repository.endCall(callId)
+                        engine?.close()
+                        engine = null
+                        onClose()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("End call") }
+        }
     }
 }

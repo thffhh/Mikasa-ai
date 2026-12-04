@@ -36,6 +36,8 @@ import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
 import com.example.device.ReminderScheduler
 import com.example.device.PushTokenManager
+import com.example.device.ActiveCallCommand
+import com.example.device.ActiveCallCommandBus
 import com.example.device.ScreenContextStore
 import com.example.device.VoiceEngine
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -576,6 +578,45 @@ class MikasaViewModel(
                 )
                 "Prepared a text-entry action. Waiting for your confirmation."
             }
+            "scroll_screen" -> {
+                val direction = cmd.targetAppOrQuery.trim().lowercase()
+                if (direction !in listOf("forward", "back", "backward")) {
+                    return "Say scroll forward or scroll back."
+                }
+                val normalized = if (direction == "back") "backward" else direction
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "scroll_screen",
+                    title = "Scroll the current screen $normalized?",
+                    description = "Mikasa will scroll the currently visible app once. The screen must still be fresh and the Accessibility service enabled.",
+                    targetLabel = normalized,
+                    payload = mapOf("direction" to normalized, "rawCommand" to rawInput)
+                )
+                "Prepared a one-step screen scroll. Waiting for your confirmation."
+            }
+            "go_back" -> {
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "go_back",
+                    title = "Go back in the current app?",
+                    description = "Mikasa will perform Android's Back action once. Confirm only if you want to leave the current screen.",
+                    targetLabel = "Back",
+                    payload = mapOf("rawCommand" to rawInput)
+                )
+                "Prepared Android Back. Waiting for your confirmation."
+            }
+            "call_control" -> {
+                val action = cmd.targetAppOrQuery.trim().uppercase()
+                if (action !in listOf("MUTE", "UNMUTE", "SPEAKER_ON", "SPEAKER_OFF", "END")) {
+                    return "Say mute, unmute, speaker on, speaker off, or end call."
+                }
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "call_control",
+                    title = "Apply call command: ${action.replace('_', ' ').lowercase()}?",
+                    description = "Mikasa will send this control to the active in-app AI audio call. Confirm before changing microphone, audio route or ending the call.",
+                    targetLabel = action,
+                    payload = mapOf("action" to action, "rawCommand" to rawInput)
+                )
+                "Prepared the call control. Waiting for your confirmation."
+            }
             "send_ai_message" -> {
                 if (cmd.recipient.isBlank() || cmd.messageBody.isBlank()) {
                     return "Tell me the recipient account UID and the message text."
@@ -715,6 +756,44 @@ class MikasaViewModel(
                     )
                     val status = if (ok) "EXECUTED" else "FAILED"
                     val msg = if (ok) "Entered text into the uniquely matching field. No Send/Submit action was triggered." else "No unique matching non-password field was found; no text was entered."
+                    repository.logDeviceAction(companion.id, raw, action.toolName, status, msg)
+                    _statusBanner.value = msg
+                }
+                "call_control" -> {
+                    val callCommand = runCatching {
+                        ActiveCallCommand.valueOf(action.payload["action"].orEmpty())
+                    }.getOrNull()
+                    val sent = callCommand?.let(ActiveCallCommandBus::dispatch) == true
+                    val msg = if (sent) {
+                        "Call control sent: ${callCommand!!.name.lowercase().replace('_', ' ')}."
+                    } else {
+                        "No active live-call screen is listening for controls."
+                    }
+                    repository.logDeviceAction(
+                        companion.id,
+                        raw,
+                        callCommand?.name ?: "call_control",
+                        if (sent) "EXECUTED" else "FAILED",
+                        msg
+                    )
+                    _statusBanner.value = msg
+                }
+                "scroll_screen" -> {
+                    val direction = action.payload["direction"].orEmpty()
+                    val ok = when (direction) {
+                        "forward" -> ScreenContextStore.scrollForward()
+                        "backward" -> ScreenContextStore.scrollBackward()
+                        else -> false
+                    }
+                    val status = if (ok) "EXECUTED" else "FAILED"
+                    val msg = if (ok) "Scrolled the visible screen $direction." else "Could not scroll; the screen may be stale or inaccessible."
+                    repository.logDeviceAction(companion.id, raw, action.toolName, status, msg)
+                    _statusBanner.value = msg
+                }
+                "go_back" -> {
+                    val ok = ScreenContextStore.goBack()
+                    val status = if (ok) "EXECUTED" else "FAILED"
+                    val msg = if (ok) "Performed Android Back." else "Could not go back; the screen may be stale or inaccessible."
                     repository.logDeviceAction(companion.id, raw, action.toolName, status, msg)
                     _statusBanner.value = msg
                 }

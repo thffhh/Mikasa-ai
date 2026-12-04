@@ -4,6 +4,9 @@ const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { logger } = require("firebase-functions");
+const { onRequest } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
+const { getAuth } = require("firebase-admin/auth");
 
 initializeApp();
 
@@ -145,5 +148,78 @@ exports.notifyAiCallRequest = onDocumentCreated(
       requestId: event.params.callId,
       eventId: event.id,
     });
+  }
+);
+
+
+const turnKeyId = defineSecret("TURN_KEY_ID");
+const turnKeyApiToken = defineSecret("TURN_KEY_API_TOKEN");
+
+exports.getTurnCredentials = onRequest(
+  {
+    region: "us-central1",
+    secrets: [turnKeyId, turnKeyApiToken],
+    cors: false,
+    maxInstances: 10,
+  },
+  async (req, res) => {
+    res.set("Cache-Control", "no-store, max-age=0");
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "POST required." });
+      return;
+    }
+    const authorization = req.get("Authorization") || "";
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
+    if (!match) {
+      res.status(401).json({ error: "Sign-in required." });
+      return;
+    }
+
+    try {
+      const decoded = await getAuth().verifyIdToken(match[1]);
+      const keyId = turnKeyId.value();
+      const keySecret = turnKeyApiToken.value();
+      if (!keyId || !keySecret) {
+        logger.error("TURN secrets are not configured.");
+        res.status(503).json({ error: "Live-call relay is not configured." });
+        return;
+      }
+
+      const response = await fetch(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${keySecret}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ttl: 3600,
+            customIdentifier: decoded.uid.slice(0, 64),
+          }),
+        }
+      );
+      if (!response.ok) {
+        logger.error("TURN credential provider rejected the request.", {
+          status: response.status,
+        });
+        res.status(502).json({ error: "Could not create relay credentials." });
+        return;
+      }
+      const payload = await response.json();
+      if (!Array.isArray(payload.iceServers) || payload.iceServers.length === 0) {
+        res.status(502).json({ error: "Relay provider returned invalid ICE servers." });
+        return;
+      }
+      res.status(200).json({
+        iceServers: payload.iceServers,
+        expiresInSeconds: 3600,
+      });
+    } catch (error) {
+      logger.warn("TURN credentials request failed authentication or provider validation.", {
+        error: error && error.message ? error.message : String(error),
+      });
+      res.status(401).json({ error: "Could not authorize relay credentials." });
+    }
   }
 );

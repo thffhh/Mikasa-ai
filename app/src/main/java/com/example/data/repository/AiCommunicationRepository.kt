@@ -189,7 +189,10 @@ class AiCommunicationRepository(
             "Choose another signed-in user."
         }
         val ref = db.collection("ai_calls").document()
-        ref.set(
+        val now = FieldValue.serverTimestamp()
+        val batch = db.batch()
+        batch.set(
+            ref,
             mapOf(
                 "fromUid" to senderUid,
                 "toUid" to recipientUid,
@@ -197,23 +200,43 @@ class AiCommunicationRepository(
                 "toCompanionId" to requireCompanion(toCompanionId),
                 "callType" to "AUDIO",
                 "status" to "PENDING",
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
+                "createdAt" to now,
+                "updatedAt" to now
             )
-        ).await()
+        )
+        batch.set(
+            db.collection("ai_call_sessions").document(ref.id),
+            mapOf(
+                "callId" to ref.id,
+                "fromUid" to senderUid,
+                "toUid" to recipientUid,
+                "status" to "WAITING",
+                "offerSdp" to null,
+                "answerSdp" to null,
+                "createdAt" to now,
+                "updatedAt" to now
+            )
+        )
+        batch.commit().await()
         ref.id
     }
 
     suspend fun respondToCall(callId: String, accept: Boolean): Result<Unit> =
         execute {
             require(callId.isNotBlank())
-            db.collection("ai_calls").document(callId)
-                .update(
-                    mapOf(
-                        "status" to if (accept) "ACCEPTED" else "DECLINED",
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
+            val callRef = db.collection("ai_calls").document(callId)
+            val sessionRef = db.collection("ai_call_sessions").document(callId)
+            val now = FieldValue.serverTimestamp()
+            db.batch()
+                .update(callRef, mapOf(
+                    "status" to if (accept) "ACCEPTED" else "DECLINED",
+                    "updatedAt" to now
+                ))
+                .update(sessionRef, mapOf(
+                    "status" to if (accept) "ACCEPTED" else "DECLINED",
+                    "updatedAt" to now
+                ))
+                .commit().await()
         }
 
     suspend fun respondToLatestPendingMessage(accept: Boolean): Result<Boolean> = execute {

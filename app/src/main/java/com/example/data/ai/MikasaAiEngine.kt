@@ -71,7 +71,10 @@ class MikasaAiEngine {
                         "youtube_search",
                         "github_research",
                         "tap_screen_control",
-                        "type_screen_text"
+                        "type_screen_text",
+                        "scroll_screen",
+                        "go_back",
+                        "call_control"
                     ),
                     description = "Tool to execute inside MIKASA AI"
                 ),
@@ -197,6 +200,9 @@ class MikasaAiEngine {
                 - create_reminder: create a private on-device reminder only when the user clearly gives a future date and time; put reminder title in targetAppOrQuery and local date-time in messageBody as yyyy-MM-ddTHH:mm. Never invent a date or time; if missing, use none and ask a follow-up.
                 - youtube_search: search YouTube workspace (put query in targetAppOrQuery)
                 - github_research: search GitHub repositories (put query in targetAppOrQuery)
+                - scroll_screen: scroll the currently visible app once (put forward or backward in targetAppOrQuery); explicit confirmation is always required
+                - go_back: perform Android Back once; explicit confirmation is always required
+                - call_control: control an active AI audio call (put mute, unmute, speaker_on, speaker_off, or end in targetAppOrQuery); always ask for confirmation
                 - none: normal conversation or Q&A
 
                 User input: "$userInput"

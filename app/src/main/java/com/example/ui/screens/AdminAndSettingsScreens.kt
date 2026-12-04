@@ -99,9 +99,15 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.viewmodel.MikasaViewModel
-import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
+import com.google.firebase.auth.FirebaseAuth
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -110,7 +116,9 @@ private data class AdminUserRow(
     val displayName: String,
     val email: String,
     val handle: String,
-    val createdAt: String
+    val createdAt: String,
+    val lastSignInAt: String,
+    val disabled: Boolean
 )
 
 private data class HubDestination(
@@ -436,7 +444,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var userSearch by remember { mutableStateOf("") }
     var userLoading by remember { mutableStateOf(false) }
     var userError by remember { mutableStateOf("") }
-    var nextUserCursor by remember { mutableStateOf<DocumentSnapshot?>(null) }
+    var nextUserPageToken by remember { mutableStateOf("") }
 
     fun loadAdminUsers(reset: Boolean) {
         if (userLoading) return
@@ -444,25 +452,47 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
             userLoading = true
             userError = ""
             try {
-                var query: Query = adminDb.collection("users")
-                    .orderBy("createdAt", Query.Direction.DESCENDING)
-                    .limit(100)
-                if (!reset && nextUserCursor != null) query = query.startAfter(nextUserCursor!!)
-                val page = query.get().await()
+                val idToken = FirebaseAuth.getInstance().currentUser
+                    ?.getIdToken(false)?.await()?.token
+                    ?: throw IllegalStateException("Admin sign-in required.")
+                val body = JSONObject().apply {
+                    put("limit", 100)
+                    put("pageToken", if (reset) "" else nextUserPageToken)
+                }
+                val request = Request.Builder()
+                    .url("https://us-central1-mikasa-ai-96abe.cloudfunctions.net/adminListUsers")
+                    .header("Authorization", "Bearer $idToken")
+                    .post(RequestBody.create("application/json; charset=utf-8".toMediaType(), body.toString()))
+                    .build()
+                val raw = withContext(Dispatchers.IO) {
+                    OkHttpClient().newCall(request).execute().use { response ->
+                        val text = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) {
+                            val message = runCatching { JSONObject(text).optString("error") }.getOrNull()
+                            throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Admin directory HTTP ${response.code}")
+                        }
+                        text
+                    }
+                }
+                val payload = JSONObject(raw)
+                val pageUsers = payload.optJSONArray("users") ?: org.json.JSONArray()
                 val handles = adminDb.collection("user_handles").get().await()
                     .documents.associate { it.getString("ownerUid").orEmpty() to it.id }
-                val rows = page.documents.map { doc ->
-                    val created = doc.getTimestamp("createdAt")?.toDate()?.toString().orEmpty()
+                val rows = (0 until pageUsers.length()).map { index ->
+                    val user = pageUsers.getJSONObject(index)
+                    val uid = user.optString("uid")
                     AdminUserRow(
-                        uid = doc.id,
-                        displayName = doc.getString("displayName").orEmpty().ifBlank { "Unnamed user" },
-                        email = doc.getString("email").orEmpty(),
-                        handle = handles[doc.id].orEmpty(),
-                        createdAt = created
+                        uid = uid,
+                        displayName = user.optString("displayName").ifBlank { "Unnamed user" },
+                        email = user.optString("email"),
+                        handle = handles[uid].orEmpty(),
+                        createdAt = user.optString("createdAt"),
+                        lastSignInAt = user.optString("lastSignInAt"),
+                        disabled = user.optBoolean("disabled", false)
                     )
                 }
                 adminUsers = if (reset) rows else adminUsers + rows
-                nextUserCursor = page.documents.lastOrNull()?.takeIf { page.size() == 100 }
+                nextUserPageToken = payload.optString("nextPageToken")
             } catch (error: Exception) {
                 userError = error.localizedMessage ?: "Could not load registered users."
             } finally {
@@ -518,7 +548,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
             item {
                 GlassCard(accentColor = ElectricCyan) {
                     Text("REGISTERED USER DIRECTORY · ${adminUsers.size}", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
-                    Text("Browse every registered Mikasa account. User records are loaded 100 at a time.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Browse every Firebase Authentication account, including accounts without a Firestore profile. Loaded 100 at a time.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     OutlinedTextField(
                         value = userSearch,
                         onValueChange = { userSearch = it },
@@ -531,7 +561,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         Button(onClick = { loadAdminUsers(true) }, enabled = !userLoading) {
                             Text(if (userLoading) "Loading…" else "Refresh users")
                         }
-                        if (nextUserCursor != null) {
+                        if (nextUserPageToken.isNotBlank()) {
                             OutlinedButton(onClick = { loadAdminUsers(false) }, enabled = !userLoading) {
                                 Text("Load next 100")
                             }
@@ -553,7 +583,9 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                     if (user.handle.isNotBlank()) Text("@${user.handle}", color = ElectricCyan, style = MaterialTheme.typography.labelMedium)
                     Text(user.email.ifBlank { "No email on profile" }, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     Text("UID: ${user.uid}", color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text(if (user.disabled) "Account: Disabled" else "Account: Active", color = if (user.disabled) MikasaCrimson else NeonEmerald, style = MaterialTheme.typography.labelSmall)
                     if (user.createdAt.isNotBlank()) Text("Joined: ${user.createdAt}", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
+                    if (user.lastSignInAt.isNotBlank()) Text("Last sign-in: ${user.lastSignInAt}", color = TextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
             }
 

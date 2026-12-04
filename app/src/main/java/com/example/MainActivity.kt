@@ -103,6 +103,7 @@ import com.example.ui.screens.Media3PlayerScreen
 import com.example.ui.screens.MemoriesScreen
 import com.example.ui.screens.PhoneAssistantScreen
 import com.example.ui.screens.ReminderCenterScreen
+import com.example.ui.screens.NotificationIntelligenceScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProjectsScreen
 import com.example.ui.screens.ResearchScreen
@@ -148,6 +149,7 @@ private val secondaryRouteTitles = mapOf(
     "projects" to "Projects",
     "tasks" to "Tasks",
     "reminders" to "Reminder Center",
+    "notifications" to "Notification Intelligence",
     "memories" to "Personal Memories",
     "settings" to "Settings",
     "profile" to "Profile & Account",
@@ -481,6 +483,9 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                             }
                             composable("reminders") {
                                 ReminderCenterScreen()
+                            }
+                            composable("notifications") {
+                                NotificationIntelligenceScreen()
                             }
                             composable("memories") {
                                 MemoriesScreen(viewModel = viewModel)

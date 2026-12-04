@@ -359,3 +359,68 @@ exports.chatWithOpenAI = onRequest(
     }
   }
 );
+
+
+async function requireAdminUid(idToken) {
+  const decoded = await getAuth().verifyIdToken(idToken);
+  const [adminRecord, userRecord] = await Promise.all([
+    db.collection("admins").doc(decoded.uid).get(),
+    getAuth().getUser(decoded.uid),
+  ]);
+  const ownerEmail = decoded.email_verified === true &&
+    decoded.email === "devineitachi6@gmail.com";
+  if (!adminRecord.exists && !ownerEmail) {
+    const error = new Error("Admin access required.");
+    error.code = "PERMISSION_DENIED";
+    throw error;
+  }
+  if (userRecord.disabled) {
+    const error = new Error("This admin account is disabled.");
+    error.code = "PERMISSION_DENIED";
+    throw error;
+  }
+  return decoded.uid;
+}
+
+// Lists Firebase Authentication accounts (not just users who have already
+// created a Firestore profile), 100 at a time for the admin directory.
+exports.adminListUsers = onRequest(
+  { region: "us-central1", cors: false, maxInstances: 5, timeoutSeconds: 30 },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "POST required." });
+      return;
+    }
+    const match = (req.get("Authorization") || "").match(/^Bearer\\s+(.+)$/i);
+    if (!match) {
+      res.status(401).json({ error: "Sign in required." });
+      return;
+    }
+    try {
+      await requireAdminUid(match[1]);
+      const body = req.body || {};
+      const requestedLimit = Number(body.limit || 100);
+      const pageSize = Math.max(1, Math.min(100, Number.isFinite(requestedLimit) ? requestedLimit : 100));
+      const pageToken = typeof body.pageToken === "string" && body.pageToken
+        ? body.pageToken : undefined;
+      const page = await getAuth().listUsers(pageSize, pageToken);
+      res.status(200).json({
+        users: page.users.map((user) => ({
+          uid: user.uid,
+          displayName: user.displayName || "",
+          email: user.email || "",
+          disabled: user.disabled,
+          createdAt: user.metadata.creationTime || "",
+          lastSignInAt: user.metadata.lastSignInTime || "",
+        })),
+        nextPageToken: page.pageToken || "",
+      });
+    } catch (error) {
+      const denied = error && error.code === "PERMISSION_DENIED";
+      logger.error("Admin user directory request failed.", { message: error && error.message });
+      res.status(denied ? 403 : 500).json({
+        error: denied ? "Admin access required." : "Could not load Firebase Authentication users.",
+      });
+    }
+  }
+);

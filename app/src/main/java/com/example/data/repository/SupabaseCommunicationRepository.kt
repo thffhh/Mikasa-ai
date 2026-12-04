@@ -139,6 +139,14 @@ class SupabaseCommunicationRepository(context: android.content.Context) {
         }
     }
 
+    suspend fun listIncomingCalls(limit: Int = 50): List<SupabaseCallInvitation> {
+        val rows = rest.select("call_invitations", mapOf("to_uid" to "eq." + rest.currentUserId()), order = "created_at.desc", limit = limit.coerceIn(1, 100))
+        return (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            SupabaseCallInvitation(row.getString("id"), row.getString("from_uid"), row.getString("to_uid"), row.getString("from_companion_id"), row.getString("to_companion_id"), row.getString("call_type"), row.getString("status"))
+        }
+    }
+
     suspend fun requestAudioCall(
         recipientHandle: String,
         fromCompanionId: String,
@@ -171,7 +179,8 @@ class SupabaseCommunicationRepository(context: android.content.Context) {
         )
         require(rows.length() == 1) { "Call invitation was not found." }
         val invitation = rows.getJSONObject(0)
-        require(invitation.getString("to_uid") == myId || invitation.getString("from_uid") == myId)
+        require(invitation.getString("to_uid") == myId) { "Only the invited user can accept or decline this call." }
+        require(invitation.getString("status") == "PENDING") { "This call invitation is no longer pending." }
         val status = if (accept) "ACCEPTED" else "DECLINED"
         rest.update(
             "call_invitations",
@@ -197,20 +206,25 @@ class SupabaseCommunicationRepository(context: android.content.Context) {
     suspend fun setCallOffer(sessionId: String, offerSdp: String) {
         requireUuid(sessionId)
         require(offerSdp.isNotBlank() && offerSdp.length <= 100_000)
+        val session = getSessionForParticipant(sessionId)
+        require(session.getString("from_uid") == rest.currentUserId()) { "Only the caller can publish the WebRTC offer." }
         rest.update(
             "call_sessions",
             mapOf("id" to "eq.$sessionId"),
-            JSONObject().put("offer_sdp", offerSdp)
+            JSONObject().put("offer_sdp", offerSdp).put("status", "OFFERED")
         )
     }
 
     suspend fun setCallAnswer(sessionId: String, answerSdp: String) {
         requireUuid(sessionId)
         require(answerSdp.isNotBlank() && answerSdp.length <= 100_000)
+        val session = getSessionForParticipant(sessionId)
+        require(session.getString("to_uid") == rest.currentUserId()) { "Only the recipient can publish the WebRTC answer." }
+        require(session.optString("offer_sdp").isNotBlank()) { "The caller has not published an offer yet." }
         rest.update(
             "call_sessions",
             mapOf("id" to "eq.$sessionId"),
-            JSONObject().put("answer_sdp", answerSdp)
+            JSONObject().put("answer_sdp", answerSdp).put("status", "ANSWERED")
         )
     }
 
@@ -247,11 +261,18 @@ class SupabaseCommunicationRepository(context: android.content.Context) {
 
     suspend fun endCall(sessionId: String) {
         requireUuid(sessionId)
-        rest.update(
-            "call_sessions",
-            mapOf("id" to "eq.$sessionId"),
-            JSONObject().put("status", "ENDED")
-        )
+        val session = getSessionForParticipant(sessionId)
+        rest.update("call_sessions", mapOf("id" to "eq.$sessionId"), JSONObject().put("status", "ENDED"))
+        rest.update("call_invitations", mapOf("id" to "eq." + session.getString("invitation_id")), JSONObject().put("status", "ENDED"))
+    }
+
+    private suspend fun getSessionForParticipant(sessionId: String): JSONObject {
+        val rows = rest.select("call_sessions", mapOf("id" to "eq.$sessionId"), limit = 1)
+        require(rows.length() == 1) { "Call session was not found." }
+        val session = rows.getJSONObject(0)
+        val me = rest.currentUserId()
+        require(session.getString("from_uid") == me || session.getString("to_uid") == me) { "You are not a participant in this call." }
+        return session
     }
 
     private fun requireUuid(value: String) {

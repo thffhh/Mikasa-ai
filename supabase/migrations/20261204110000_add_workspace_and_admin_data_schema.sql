@@ -217,6 +217,7 @@ begin
 end $$;
 
 -- A message must belong to a conversation owned by the same authenticated user.
+drop policy if exists owner_all on public.chat_messages;
 drop policy if exists message_conversation_owner on public.chat_messages;
 create policy message_conversation_owner on public.chat_messages
 for all to authenticated

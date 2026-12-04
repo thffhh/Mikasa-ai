@@ -25,7 +25,7 @@ class MikasaMessagingService : FirebaseMessagingService() {
         }
         createChannel()
         val open = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             putExtra(EXTRA_OPEN_ROUTE, "connect")
             putExtra("notification_type", type)
             putExtra("notification_request_id", requestId)

@@ -29,6 +29,8 @@ data class AiDirectMessage(
     val toUid: String = "",
     val fromCompanionId: String = "mikasa",
     val toCompanionId: String = "mikasa",
+    val fromHandle: String = "",
+    val fromDisplayName: String = "",
     val body: String = "",
     val status: String = "PENDING",
     val createdAt: Timestamp? = null,
@@ -41,6 +43,8 @@ data class AiCallInvitation(
     val toUid: String = "",
     val fromCompanionId: String = "mikasa",
     val toCompanionId: String = "mikasa",
+    val fromHandle: String = "",
+    val fromDisplayName: String = "",
     val callType: String = "AUDIO",
     val status: String = "PENDING",
     val createdAt: Timestamp? = null,
@@ -136,6 +140,9 @@ class AiCommunicationRepository(
         require(recipientUid.isNotBlank() && recipientUid != senderUid) {
             "Choose another signed-in user."
         }
+        val senderProfile = db.collection("public_users").document(senderUid).get().await()
+        val senderHandle = senderProfile.getString("handle") ?: throw IllegalStateException("Set your unique username/nickname first.")
+        val senderName = senderProfile.getString("displayName") ?: senderHandle
         val cleanBody = body.trim()
         require(cleanBody.isNotEmpty() && cleanBody.length <= 4000) {
             "Message must contain 1–4000 characters."
@@ -147,6 +154,8 @@ class AiCommunicationRepository(
                 "toUid" to recipientUid,
                 "fromCompanionId" to requireCompanion(fromCompanionId),
                 "toCompanionId" to requireCompanion(toCompanionId),
+                "fromHandle" to senderHandle,
+                "fromDisplayName" to senderName,
                 "body" to cleanBody,
                 "status" to "PENDING",
                 "createdAt" to FieldValue.serverTimestamp(),
@@ -188,6 +197,9 @@ class AiCommunicationRepository(
         require(recipientUid.isNotBlank() && recipientUid != senderUid) {
             "Choose another signed-in user."
         }
+        val senderProfile = db.collection("public_users").document(senderUid).get().await()
+        val senderHandle = senderProfile.getString("handle") ?: throw IllegalStateException("Set your unique username/nickname first.")
+        val senderName = senderProfile.getString("displayName") ?: senderHandle
         val ref = db.collection("ai_calls").document()
         val now = FieldValue.serverTimestamp()
         val batch = db.batch()
@@ -198,6 +210,8 @@ class AiCommunicationRepository(
                 "toUid" to recipientUid,
                 "fromCompanionId" to requireCompanion(fromCompanionId),
                 "toCompanionId" to requireCompanion(toCompanionId),
+                "fromHandle" to senderHandle,
+                "fromDisplayName" to senderName,
                 "callType" to "AUDIO",
                 "status" to "PENDING",
                 "createdAt" to now,

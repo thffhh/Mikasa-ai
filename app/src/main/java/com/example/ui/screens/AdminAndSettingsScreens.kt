@@ -31,11 +31,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -117,7 +119,9 @@ fun UniverseHubScreen(
             add(HubDestination("Library", "Photo & document AI", "library", Icons.Rounded.FolderCopy, ElectricCyan))
             add(HubDestination("Research", "Live GitHub briefings", "research", Icons.Rounded.Science, ErenAzure))
             add(HubDestination("Projects", "Goals & roadmaps", "projects", Icons.Rounded.Layers, CyberViolet))
-            add(HubDestination("Tasks", "Reminders & status", "tasks", Icons.Rounded.TaskAlt, AmberSignal))
+            add(HubDestination("Tasks", "Goals & task status", "tasks", Icons.Rounded.TaskAlt, AmberSignal))
+            add(HubDestination("Reminder Center", "On-device scheduled alerts", "reminders", Icons.Rounded.Alarm, AmberSignal))
+            add(HubDestination("Notifications", "Opt-in app notification digest", "notifications", Icons.Rounded.Notifications, ElectricCyan))
             add(HubDestination("Memories", "Personal AI context", "memories", Icons.Rounded.Psychology, MikasaCrimson))
             add(HubDestination("Settings", "Performance & privacy", "settings", Icons.Rounded.Settings, TextSecondary))
             add(HubDestination("Profile", "Google ID & account", "profile", Icons.Rounded.Person, ElectricCyan))
@@ -649,7 +653,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                 ) {
                     Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Text(c.tagline, style = MaterialTheme.typography.bodySmall, color = ElectricCyan)
-                    Text("Tap to edit voice, prompt and avatar assets", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text("Tap to edit voice and personality settings", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 }
             }
 

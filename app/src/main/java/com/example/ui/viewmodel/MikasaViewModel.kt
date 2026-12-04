@@ -34,6 +34,7 @@ import com.example.data.security.SecureSecretStore
 import com.example.data.repository.AiCommunicationRepository
 import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
+import com.example.device.ReminderScheduler
 import com.example.device.ScreenContextStore
 import com.example.device.VoiceEngine
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -50,6 +51,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private const val TAG = "MikasaViewModel"
 private const val STOP_TIMEOUT_MS = 5000L
@@ -474,6 +478,28 @@ class MikasaViewModel(
                 repository.addTask(title = title, notes = "Created by ${companion.name}", priority = "MEDIUM")
                 repository.logDeviceAction(companion.id, rawInput, "create_task", "EXECUTED", "Task created: $title")
                 "Task created in Firestore: $title"
+            }
+            "create_reminder" -> {
+                val title = cmd.targetAppOrQuery.ifBlank { return "What should I remind you about?" }
+                val triggerAt = runCatching {
+                    LocalDateTime.parse(cmd.messageBody.trim(), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                        .atZone(ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli()
+                }.getOrElse {
+                    return "Tell me the exact future date and time for that reminder."
+                }
+                val scheduled = ReminderScheduler.schedule(appContext, title, triggerAt)
+                scheduled.onSuccess {
+                    repository.logDeviceAction(companion.id, rawInput, "create_reminder", "EXECUTED", "Local reminder scheduled: $title")
+                    _requestedRoute.value = "reminders"
+                }.onFailure { error ->
+                    repository.logDeviceAction(companion.id, rawInput, "create_reminder", "FAILED", error.localizedMessage ?: "Reminder scheduling failed")
+                }
+                scheduled.fold(
+                    onSuccess = { "Saved a private on-device reminder: $title." },
+                    onFailure = { it.localizedMessage ?: "Could not schedule that reminder." }
+                )
             }
             "youtube_search" -> {
                 val q = cmd.targetAppOrQuery.ifBlank { "tech briefing" }

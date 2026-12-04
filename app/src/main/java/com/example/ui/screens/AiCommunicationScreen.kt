@@ -37,7 +37,6 @@ import com.example.data.repository.AiCommunicationRepository
 import com.example.data.repository.AiCallSessionRepository
 import com.example.device.VoiceEngine
 import com.example.device.WebRtcAudioCallEngine
-import com.example.device.TurnCredentialProvider
 import com.example.device.ActiveCallCommand
 import com.example.device.ActiveCallCommandBus
 import com.example.data.ai.MikasaAiEngine
@@ -425,12 +424,7 @@ private fun LiveAudioCallPanel(
         }
         if (engine != null) return
         scope.launch {
-            callStatus = "Requesting short-lived relay credentials…"
-            val turnResult = TurnCredentialProvider.fetchIceServers(context)
-            val relayServers = turnResult.getOrElse {
-                callStatus = "TURN unavailable; trying direct STUN connection. ${it.localizedMessage ?: ""}"
-                emptyList()
-            }
+            callStatus = "Starting direct WebRTC connection (STUN only)…"
             runCatching {
                 WebRtcAudioCallEngine(
                     context = context,
@@ -440,18 +434,13 @@ private fun LiveAudioCallPanel(
                                 .onFailure { callStatus = it.localizedMessage ?: "Could not send network candidate." }
                         }
                     },
-                    onConnectionState = { state -> callStatus = "WebRTC: $state" },
-                    providedIceServers = relayServers
+                    onConnectionState = { state -> callStatus = "WebRTC: $state" }
                 )
             }.onSuccess {
                 engine = it
                 it.setMuted(muted)
                 it.setSpeakerEnabled(speaker)
-                callStatus = if (relayServers.isNotEmpty()) {
-                    "Secure relay ready. Negotiating audio…"
-                } else {
-                    "Direct connection fallback. Some mobile networks may block this call."
-                }
+                callStatus = "STUN-only direct connection started. Some mobile networks may block this call."
             }.onFailure {
                 callStatus = it.localizedMessage ?: "Could not start live audio."
             }

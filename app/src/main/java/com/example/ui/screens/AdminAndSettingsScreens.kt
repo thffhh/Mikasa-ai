@@ -80,6 +80,7 @@ import com.example.core.UiState
 import com.example.data.model.AdminConfig
 import com.example.data.model.CharacterProfile
 import com.example.data.security.SecureSecretStore
+import com.example.device.PushTokenManager
 import com.example.data.repository.signOutUser
 import com.example.media.MediaPlaybackBus
 import com.example.ui.components.CosmicBackdrop
@@ -366,7 +367,7 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             OutlinedButton(
-                onClick = { signOutUser(credentialManager, scope) },
+                onClick = { PushTokenManager.unregisterCurrentToken(context) { signOutUser(credentialManager, scope) } },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)

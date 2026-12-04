@@ -35,6 +35,7 @@ import com.example.data.repository.AiCommunicationRepository
 import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
 import com.example.device.ReminderScheduler
+import com.example.device.PushTokenManager
 import com.example.device.ScreenContextStore
 import com.example.device.VoiceEngine
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -210,6 +211,7 @@ class MikasaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureUserProfile(userDisplayName, userEmail, userPhotoUrl)
+            PushTokenManager.registerCurrentToken(appContext)
             _isAdmin.value = repository.checkIsAdmin()
             refreshDeviceState()
         }

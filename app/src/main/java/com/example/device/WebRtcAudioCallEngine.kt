@@ -34,6 +34,22 @@ class WebRtcAudioCallEngine(
     private var remoteDescriptionReady = false
     private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
 
+    private val observer = object : PeerConnection.Observer {
+        override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
+        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+            onConnectionState(state.name)
+        }
+        override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
+        override fun onIceCandidate(candidate: IceCandidate) = onLocalIceCandidate(candidate)
+        override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
+        override fun onAddStream(stream: org.webrtc.MediaStream) = Unit
+        override fun onRemoveStream(stream: org.webrtc.MediaStream) = Unit
+        override fun onDataChannel(channel: org.webrtc.DataChannel) = Unit
+        override fun onRenegotiationNeeded() = Unit
+        override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) = Unit
+    }
+
     init {
         initializeWebRtc(appContext)
         factory = PeerConnectionFactory.builder()
@@ -60,21 +76,6 @@ class WebRtcAudioCallEngine(
         audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION
     }
 
-    private val observer = object : PeerConnection.Observer {
-        override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
-        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
-            onConnectionState(state.name)
-        }
-        override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
-        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
-        override fun onIceCandidate(candidate: IceCandidate) = onLocalIceCandidate(candidate)
-        override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
-        override fun onAddStream(stream: org.webrtc.MediaStream) = Unit
-        override fun onRemoveStream(stream: org.webrtc.MediaStream) = Unit
-        override fun onDataChannel(channel: org.webrtc.DataChannel) = Unit
-        override fun onRenegotiationNeeded() = Unit
-        override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) = Unit
-    }
 
     fun createOffer(onResult: (Result<String>) -> Unit) {
         peerConnection.createOffer(object : SdpObserver {

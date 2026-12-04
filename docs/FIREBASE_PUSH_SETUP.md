@@ -12,7 +12,7 @@ This repository includes Android FCM token registration and Firebase Functions v
    - `functions/index.js`
 4. Ensure the Firebase project has Cloud Functions billing/permissions enabled. Deploying Cloud Functions may require the Blaze plan and Google Cloud APIs.
 5. Review `firestore.rules` and deploy the rules to the same named database.
-6. Install Node.js 20 and Firebase CLI, authenticate with an account that owns or can deploy to this Firebase project, then select the correct project alias.
+6. Install Node.js 22 and Firebase CLI, authenticate with an account that owns or can deploy to this Firebase project, then select the correct project alias.
 
 ## Deploy
 

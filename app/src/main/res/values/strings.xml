@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">MIKASA AI</string>
+    <string name="firebase_functions_region">us-central1</string>
     <string name="app_tagline">Your Personal AI Universe</string>
     <string name="sign_in_google">Sign in with Google</string>
     <string name="mikasa_name">Mikasa</string>

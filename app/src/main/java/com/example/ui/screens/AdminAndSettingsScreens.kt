@@ -653,7 +653,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                 ) {
                     Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Text(c.tagline, style = MaterialTheme.typography.bodySmall, color = ElectricCyan)
-                    Text("Tap to edit voice, prompt and avatar assets", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text("Tap to edit voice and personality settings", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 }
             }
 

@@ -169,7 +169,7 @@ exports.getTurnCredentials = onRequest(
       return;
     }
     const authorization = req.get("Authorization") || "";
-    const match = authorization.match(/^Bearer\\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) {
       res.status(401).json({ error: "Sign-in required." });
       return;

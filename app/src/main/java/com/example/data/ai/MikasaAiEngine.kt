@@ -73,7 +73,8 @@ class MikasaAiEngine {
                         "tap_screen_control",
                         "type_screen_text",
                         "scroll_screen",
-                        "go_back"
+                        "go_back",
+                        "call_control"
                     ),
                     description = "Tool to execute inside MIKASA AI"
                 ),
@@ -201,6 +202,7 @@ class MikasaAiEngine {
                 - github_research: search GitHub repositories (put query in targetAppOrQuery)
                 - scroll_screen: scroll the currently visible app once (put forward or backward in targetAppOrQuery); explicit confirmation is always required
                 - go_back: perform Android Back once; explicit confirmation is always required
+                - call_control: control an active AI audio call (put mute, unmute, speaker_on, speaker_off, or end in targetAppOrQuery); always ask for confirmation
                 - none: normal conversation or Q&A
 
                 User input: "$userInput"

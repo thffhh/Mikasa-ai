@@ -60,7 +60,7 @@ class MikasaFloatingOverlayService : Service() {
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val aiEngine = MikasaAiEngine()
+    private val aiEngine = MikasaAiEngine(this)
     private lateinit var voiceEngine: VoiceEngine
     private var windowManager: WindowManager? = null
     private var floatingView: View? = null

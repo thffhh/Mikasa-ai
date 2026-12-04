@@ -36,6 +36,8 @@ import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
 import com.example.device.ReminderScheduler
 import com.example.device.PushTokenManager
+import com.example.device.ActiveCallCommand
+import com.example.device.ActiveCallCommandBus
 import com.example.device.ScreenContextStore
 import com.example.device.VoiceEngine
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -601,6 +603,20 @@ class MikasaViewModel(
                 )
                 "Prepared Android Back. Waiting for your confirmation."
             }
+            "call_control" -> {
+                val action = cmd.targetAppOrQuery.trim().uppercase()
+                if (action !in listOf("MUTE", "UNMUTE", "SPEAKER_ON", "SPEAKER_OFF", "END")) {
+                    return "Say mute, unmute, speaker on, speaker off, or end call."
+                }
+                _pendingAction.value = PendingConfirmationAction(
+                    toolName = "call_control",
+                    title = "Apply call command: ${action.replace('_', ' ').lowercase()}?",
+                    description = "Mikasa will send this control to the active in-app AI audio call. Confirm before changing microphone, audio route or ending the call.",
+                    targetLabel = action,
+                    payload = mapOf("action" to action, "rawCommand" to rawInput)
+                )
+                "Prepared the call control. Waiting for your confirmation."
+            }
             "send_ai_message" -> {
                 if (cmd.recipient.isBlank() || cmd.messageBody.isBlank()) {
                     return "Tell me the recipient account UID and the message text."
@@ -741,6 +757,25 @@ class MikasaViewModel(
                     val status = if (ok) "EXECUTED" else "FAILED"
                     val msg = if (ok) "Entered text into the uniquely matching field. No Send/Submit action was triggered." else "No unique matching non-password field was found; no text was entered."
                     repository.logDeviceAction(companion.id, raw, action.toolName, status, msg)
+                    _statusBanner.value = msg
+                }
+                "call_control" -> {
+                    val action = runCatching {
+                        ActiveCallCommand.valueOf(action.payload["action"].orEmpty())
+                    }.getOrNull()
+                    val sent = action?.let(ActiveCallCommandBus::dispatch) == true
+                    val msg = if (sent) {
+                        "Call control sent: ${action!!.name.lowercase().replace('_', ' ')}."
+                    } else {
+                        "No active live-call screen is listening for controls."
+                    }
+                    repository.logDeviceAction(
+                        companion.id,
+                        raw,
+                        action?.name ?: "call_control",
+                        if (sent) "EXECUTED" else "NO_OP",
+                        msg
+                    )
                     _statusBanner.value = msg
                 }
                 "scroll_screen" -> {

@@ -250,29 +250,29 @@ fun NotificationIntelligenceScreen(viewModel: MikasaViewModel) {
                 }
             }
 
-    summaryCandidate?.let { item ->
-        AlertDialog(
-            onDismissRequest = { summaryCandidate = null },
-            title = { Text("Send notification to AI?") },
-            text = {
-                Text(
-                    "The notification title and text from ${item.appName} will be sent to your selected AI provider for a summary. Continue only if you are comfortable sharing this content."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val prompt = "Summarize this notification from ${item.appName}. Title: ${item.title}. Message: ${item.text}"
-                        summaryCandidate = null
-                        viewModel.sendChatMessage(prompt, speakAloud = false)
-                    }
-                ) { Text("Send to Mikasa/Eren") }
-            },
-            dismissButton = {
-                TextButton(onClick = { summaryCandidate = null }) { Text("Cancel") }
-            }
-        )
-    }
+        }
+        summaryCandidate?.let { item ->
+            AlertDialog(
+                onDismissRequest = { summaryCandidate = null },
+                title = { Text("Send notification to AI?") },
+                text = {
+                    Text(
+                        "The notification title and text from ${item.appName} will be sent to your selected AI provider for a summary. Continue only if you are comfortable sharing this content."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val prompt = "Summarize this notification from ${item.appName}. Title: ${item.title}. Message: ${item.text}"
+                            summaryCandidate = null
+                            viewModel.sendChatMessage(prompt, speakAloud = false)
+                        }
+                    ) { Text("Send to Mikasa/Eren") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { summaryCandidate = null }) { Text("Cancel") }
+                }
+            )
         }
     }
 }

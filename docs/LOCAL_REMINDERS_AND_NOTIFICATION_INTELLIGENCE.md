@@ -22,7 +22,7 @@
 
 ## Remaining work
 
-- Add a clear per-app notification quiet-hours and priority configuration.
+- Add per-app priority rules on top of the current app allowlist and quiet-hours configuration.
 - Add a privacy dashboard showing notification access status and a one-tap disable route.
 - Add FCM-based incoming AI-to-AI message/call announcements after a trusted backend sender is deployed.
 - Add explicit user-triggered AI summaries that run only after the user taps a digest item and confirms content may be sent to the selected AI provider.

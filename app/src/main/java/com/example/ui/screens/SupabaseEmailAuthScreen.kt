@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.dp
 import com.example.data.repository.SupabaseAuthClient
 import com.example.data.repository.SupabaseAuthResult
 import com.example.data.repository.SupabaseAuthSession
+import com.example.data.repository.SupabasePushTokenRepository
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -60,6 +64,7 @@ fun SupabaseEmailAuthScreen(
         try {
             val restored = client.restoreSession()
             if (restored != null) {
+                registerPushToken(context, scope)
                 onAuthenticated(restored)
             }
         } catch (error: Exception) {
@@ -135,7 +140,10 @@ fun SupabaseEmailAuthScreen(
                             client.signIn(email, password)
                         }
                         when (result) {
-                            is SupabaseAuthResult.Authenticated -> onAuthenticated(result.session)
+                            is SupabaseAuthResult.Authenticated -> {
+                                registerPushToken(context, scope)
+                                onAuthenticated(result.session)
+                            }
                             is SupabaseAuthResult.EmailConfirmationRequired -> {
                                 message = "Account created. Check your email and confirm it before signing in."
                             }
@@ -176,6 +184,18 @@ fun SupabaseEmailAuthScreen(
         message?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun registerPushToken(context: android.content.Context, scope: CoroutineScope) {
+    runCatching {
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            if (token.isNotBlank()) {
+                scope.launch(Dispatchers.IO) {
+                    runCatching { SupabasePushTokenRepository(context.applicationContext).register(token) }
+                }
+            }
         }
     }
 }

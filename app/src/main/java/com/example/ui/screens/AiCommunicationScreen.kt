@@ -41,7 +41,8 @@ import kotlinx.coroutines.launch
 fun AiCommunicationScreen() {
     val context = LocalContext.current
     val repository = remember(context) { AiCommunicationRepository(context) }
-    val aiEngine = remember { MikasaAiEngine() }
+    val context = LocalContext.current
+    val aiEngine = remember(context) { MikasaAiEngine(context.applicationContext) }
     val announcementVoice = remember(context) { VoiceEngine(context) }
     var initialInboxLoaded by remember { mutableStateOf(false) }
     val announcedRequestIds = remember { mutableSetOf<String>() }

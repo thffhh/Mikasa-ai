@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.ComponentName
 import android.content.Intent
+import android.app.TimePickerDialog
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,13 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,6 @@ import com.example.ui.theme.MikasaCrimson
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,12 +52,27 @@ import java.util.Locale
 @Composable
 fun NotificationIntelligenceScreen() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val digest by NotificationDigestStore.items.collectAsState()
     var apps by remember { mutableStateOf<List<DiscoveredDeviceApp>>(emptyList()) }
     var selected by remember { mutableStateOf(NotificationIntelligenceStore.allowedPackages(context)) }
     var status by remember { mutableStateOf("") }
     var accessEnabled by remember { mutableStateOf(false) }
+    val savedQuiet = remember { NotificationIntelligenceStore.quietHours(context) }
+    var quietEnabled by remember { mutableStateOf(savedQuiet.first) }
+    var quietStart by remember { mutableStateOf(savedQuiet.second) }
+    var quietEnd by remember { mutableStateOf(savedQuiet.third) }
+
+    fun chooseQuietTime(currentMinute: Int, onSelected: (Int) -> Unit) {
+        TimePickerDialog(
+            context,
+            { _, hour, minute -> onSelected(hour * 60 + minute) },
+            currentMinute / 60,
+            currentMinute % 60,
+            true
+        ).show()
+    }
+
+    fun formatMinute(value: Int): String = "%02d:%02d".format(value / 60, value % 60)
 
     fun refreshAccess() {
         val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()

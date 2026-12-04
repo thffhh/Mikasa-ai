@@ -188,7 +188,7 @@ class SupabaseCoreRepository(context: Context) {
 
     private fun currentUserId(): String {
         // The Auth client stores the signed-in user's immutable Supabase UUID encrypted.
-        return SupabaseIdentityStore.currentUserId(rest)
+        return rest.currentUserId()
     }
 
     private fun requireUuid(value: String) {

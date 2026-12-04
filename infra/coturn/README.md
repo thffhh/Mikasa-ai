@@ -25,7 +25,9 @@ cp .env.example .env
 nano .env
 ```
 
-Set TURN_REALM to the VM's public DNS name (or public IP for initial testing). Generate a strong secret:
+Set TURN_REALM to the VM's public DNS name (or public IP for initial testing). Set TURN_EXTERNAL_IP to `PUBLIC_IPV4/PRIVATE_VNIC_IPV4`; find the private VNIC IPv4 in the Oracle instance details and the public IPv4 in its public IP details. Coturn needs this mapping because the public address is NAT-mapped to the VM's private interface.
+
+Generate a strong secret:
 
 ```bash
 openssl rand -hex 32
@@ -40,7 +42,7 @@ docker compose up -d
 docker compose logs -f coturn
 ```
 
-The Compose service uses host networking so Coturn can advertise and bind the VM's public interface correctly. Ensure the VM firewall allows the ports above.
+The Compose service uses host networking and the public/private IP mapping so Coturn can advertise the correct relay address. Ensure the VM firewall allows the ports above.
 
 ## 4. Generate short-lived TURN credentials
 

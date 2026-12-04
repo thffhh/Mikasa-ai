@@ -30,6 +30,8 @@ class WebRtcAudioCallEngine(
     private val audioSource: AudioSource
     private val localAudioTrack: AudioTrack
     private val peerConnection: PeerConnection
+    private var remoteDescriptionReady = false
+    private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
 
     init {
         initializeWebRtc(appContext)
@@ -87,6 +89,7 @@ class WebRtcAudioCallEngine(
         peerConnection.setRemoteDescription(object : SdpObserver {
             override fun onCreateSuccess(description: SessionDescription) = Unit
             override fun onSetSuccess() {
+                markRemoteDescriptionReady()
                 peerConnection.createAnswer(object : SdpObserver {
                     override fun onCreateSuccess(answer: SessionDescription) {
                         peerConnection.setLocalDescription(setObserver(onResult, answer.description), answer)
@@ -104,14 +107,26 @@ class WebRtcAudioCallEngine(
     fun setRemoteAnswer(answerSdp: String, onResult: (Result<Unit>) -> Unit = {}) {
         peerConnection.setRemoteDescription(object : SdpObserver {
             override fun onCreateSuccess(description: SessionDescription) = Unit
-            override fun onSetSuccess() = onResult(Result.success(Unit))
+            override fun onSetSuccess() {
+                markRemoteDescriptionReady()
+                onResult(Result.success(Unit))
+            }
             override fun onCreateFailure(error: String) = onResult(Result.failure(IllegalStateException(error)))
             override fun onSetFailure(error: String) = onResult(Result.failure(IllegalStateException(error)))
         }, SessionDescription(SessionDescription.Type.ANSWER, answerSdp))
     }
 
+    @Synchronized
     fun addRemoteIceCandidate(candidate: IceCandidate) {
-        peerConnection.addIceCandidate(candidate)
+        if (remoteDescriptionReady) peerConnection.addIceCandidate(candidate)
+        else pendingRemoteCandidates.add(candidate)
+    }
+
+    @Synchronized
+    private fun markRemoteDescriptionReady() {
+        remoteDescriptionReady = true
+        pendingRemoteCandidates.forEach { peerConnection.addIceCandidate(it) }
+        pendingRemoteCandidates.clear()
     }
 
     fun setMuted(muted: Boolean) {

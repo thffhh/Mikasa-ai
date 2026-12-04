@@ -59,7 +59,9 @@ fun WakePhraseSettingsScreen() {
     ) { grants ->
         val micGranted = grants[Manifest.permission.RECORD_AUDIO] == true ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (micGranted) {
+        val notificationGranted = Build.VERSION.SDK_INT < 33 || grants[Manifest.permission.POST_NOTIFICATIONS] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (micGranted && notificationGranted) {
             enabled = true
             WakePhrasePreferences.save(context, true, cloudFallback, language)
             runCatching { WakePhraseService.start(context) }
@@ -67,7 +69,7 @@ fun WakePhraseSettingsScreen() {
                 .onFailure { status = it.localizedMessage ?: "Could not start wake phrase listener." }
         } else {
             enabled = false
-            status = "Microphone permission was not granted. Wake phrase remains off."
+            status = if (!micGranted) "Microphone permission was not granted. Wake phrase remains off." else "Notification permission is required so the foreground listener remains visible. Wake phrase remains off."
         }
     }
 

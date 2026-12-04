@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.Layers
@@ -117,7 +118,8 @@ fun UniverseHubScreen(
             add(HubDestination("Library", "Photo & document AI", "library", Icons.Rounded.FolderCopy, ElectricCyan))
             add(HubDestination("Research", "Live GitHub briefings", "research", Icons.Rounded.Science, ErenAzure))
             add(HubDestination("Projects", "Goals & roadmaps", "projects", Icons.Rounded.Layers, CyberViolet))
-            add(HubDestination("Tasks", "Reminders & status", "tasks", Icons.Rounded.TaskAlt, AmberSignal))
+            add(HubDestination("Tasks", "Goals & task status", "tasks", Icons.Rounded.TaskAlt, AmberSignal))
+            add(HubDestination("Reminder Center", "On-device scheduled alerts", "reminders", Icons.Rounded.Alarm, AmberSignal))
             add(HubDestination("Memories", "Personal AI context", "memories", Icons.Rounded.Psychology, MikasaCrimson))
             add(HubDestination("Settings", "Performance & privacy", "settings", Icons.Rounded.Settings, TextSecondary))
             add(HubDestination("Profile", "Google ID & account", "profile", Icons.Rounded.Person, ElectricCyan))

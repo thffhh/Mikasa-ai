@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -51,8 +52,8 @@ class MikasaRealtimeNotificationService : Service() {
                 }
                 subscribe("direct_messages", session.user.id, "to_uid")
                 subscribe("call_invitations", session.user.id, "to_uid")
-            } catch (_: CancellationException) {
-                throw
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 // Keep the foreground service alive; a later app launch can retry.
             }

@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.UiState
-import com.example.ui.components.CompanionAvatarStage
+import com.example.ui.components.CompanionEnergyStage
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GlassCard
@@ -139,7 +139,7 @@ fun HomeScreen(
         listOf(
             BentoModuleTile("Workspace", "${activeWindows.size} windows", "workspace", Icons.Rounded.Window, ElectricCyan),
             BentoModuleTile("My Apps", "Modes A/B/C", "apps", Icons.Rounded.Apps, NeonEmerald),
-            BentoModuleTile("3D Character", "Rig & animation studio", "character", Icons.Rounded.Psychology, MikasaCrimson),
+            BentoModuleTile("Capability Center", "Features & setup status", "hub", Icons.Rounded.Psychology, MikasaCrimson),
             BentoModuleTile("YouTube", "Embed & AI Q&A", "youtube", Icons.Rounded.PlayCircle, MikasaCrimson),
             BentoModuleTile("Live Voice", "Speech + TTS", "voice", Icons.Rounded.Mic, CyberViolet),
             BentoModuleTile("Media3", "Audio & Video", "media", Icons.Rounded.Movie, AmberSignal),
@@ -254,7 +254,7 @@ fun HomeScreen(
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
-                            CompanionAvatarStage(
+                            CompanionEnergyStage(
                                 companion = companion,
                                 emotion = aiStream.emotion,
                                 isSpeaking = voiceStatus.speaking,
@@ -428,6 +428,34 @@ fun HomeScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Daily Briefing from on-device telemetry and current tasks
+            item {
+                GlassCard(
+                    accentColor = compAccent,
+                    onClick = { onNavigate("tasks") }
+                ) {
+                    Text("DAILY BRIEFING", style = MaterialTheme.typography.labelSmall, color = compAccent)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "${telemetry.batteryPercent}% battery · ${telemetry.availableRamMb} MB RAM available",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "%.1f GB storage free · %d open tasks · %d recent conversations".format(
+                            telemetry.freeStorageGb,
+                            openTasks.size,
+                            recentConvs.size
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text("Tap to review your tasks and next actions", style = MaterialTheme.typography.labelSmall, color = compAccent)
                 }
             }
 

@@ -102,7 +102,7 @@ import com.example.core.UiState
 import com.example.data.model.CompanionEmotion
 import com.example.media.MediaPlaybackBus
 import com.example.media.MikasaMediaService
-import com.example.ui.components.CompanionAvatarStage
+import com.example.ui.components.CompanionEnergyStage
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.GlassCard
@@ -772,7 +772,7 @@ fun LiveVoiceScreen(viewModel: MikasaViewModel) {
                 }
             }
 
-            CompanionAvatarStage(
+            CompanionEnergyStage(
                 companion = companion,
                 emotion = when {
                     voiceStatus.listening -> CompanionEmotion.LISTENING

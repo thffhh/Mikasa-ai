@@ -188,131 +188,8 @@ fun GlassCard(
     }
 }
 
-private fun escapeHtmlAttribute(value: String): String = value
-    .replace("&", "&amp;")
-    .replace("\"", "&quot;")
-    .replace("<", "&lt;")
-    .replace(">", "&gt;")
-
-private fun buildModelViewerHtml(modelUrl: String, modelName: String, animationName: String): String {
-    val escapedUrl = escapeHtmlAttribute(modelUrl)
-    val escapedName = escapeHtmlAttribute(modelName)
-    val animationAttribute = animationName.takeIf { it.isNotBlank() }
-        ?.let { "animation-name=\"${escapeHtmlAttribute(it)}\"" }
-        .orEmpty()
-    return """
-        <!doctype html>
-        <html>
-        <head>
-          <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-          <style>
-            html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
-            model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent}
-          </style>
-          <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
-        </head>
-        <body>
-          <model-viewer src="$escapedUrl" alt="$escapedName 3D companion"
-            $animationAttribute camera-controls auto-rotate rotation-per-second="18deg"
-            interaction-prompt="none" shadow-intensity="0.8" autoplay loading="eager"></model-viewer>
-        </body>
-        </html>
-    """.trimIndent()
-}
-
 @Composable
-private fun CompanionModelViewer(
-    modelUrl: String,
-    modelName: String,
-    animationName: String,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val assetLoader = remember(context) {
-        WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-            .build()
-    }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            webViewRef?.apply {
-                stopLoading()
-                onPause()
-                destroy()
-            }
-            webViewRef = null
-        }
-    }
-
-    val safeModelUrl = modelUrl.trim().takeIf {
-        it.startsWith("https://", ignoreCase = true) &&
-            android.net.Uri.parse(it).host?.isNotBlank() == true &&
-            android.net.Uri.parse(it).userInfo == null
-    }
-
-    if (safeModelUrl != null) {
-        AndroidView(
-            modifier = modifier,
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = false
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.setSupportMultipleWindows(false)
-                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        settings.safeBrowsingEnabled = true
-                    }
-                    webViewClient = object : WebViewClientCompat() {
-                        override fun shouldInterceptRequest(
-                            view: WebView,
-                            request: WebResourceRequest
-                        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
-                    }
-                    tag = "$safeModelUrl|$modelName"
-                    setTag(android.R.id.content, animationName)
-                    loadDataWithBaseURL(
-                        "https://appassets.androidplatform.net/",
-                        buildModelViewerHtml(safeModelUrl, modelName, animationName),
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
-                    webViewRef = this
-                }
-            },
-            update = { view ->
-                val modelKey = "$safeModelUrl|$modelName"
-                if (view.tag != modelKey) {
-                    view.tag = modelKey
-                    view.setTag(android.R.id.content, animationName)
-                    view.loadDataWithBaseURL(
-                        "https://appassets.androidplatform.net/",
-                        buildModelViewerHtml(safeModelUrl, modelName, animationName),
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
-                } else if (view.getTag(android.R.id.content) != animationName) {
-                    view.setTag(android.R.id.content, animationName)
-                    val quotedAnimation = JSONObject.quote(animationName)
-                    view.evaluateJavascript(
-                        "(function(){const m=document.querySelector('model-viewer');if(m){if($quotedAnimation){m.setAttribute('animation-name',$quotedAnimation);}else{m.removeAttribute('animation-name');}m.play();}})();",
-                        null
-                    )
-                }
-            }
-        )
-    }
-}
-
-@Composable
-fun CompanionAvatarStage(
+fun CompanionEnergyStage(
     companion: CharacterProfile,
     emotion: CompanionEmotion,
     isSpeaking: Boolean,
@@ -321,192 +198,30 @@ fun CompanionAvatarStage(
     onSwitchCompanion: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val isEren = companion.id.equals("eren", ignoreCase = true)
-    val bundledModelUrl = remember(context, companion.id) {
-        runCatching {
-            context.assets.open("characters/${companion.id}.glb").use { }
-            "https://appassets.androidplatform.net/assets/characters/${companion.id}.glb"
-        }.getOrNull()
+    val accent = if (companion.id.equals("eren", ignoreCase = true)) ErenAzure else MikasaCrimson
+    val status = when {
+        isSpeaking -> "Speaking"
+        isListening -> "Listening"
+        emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL -> "Thinking"
+        else -> "Ready"
     }
-    val stageModelUrl = companion.avatarModelUrl.takeIf { it.startsWith("https://", ignoreCase = true) }
-        ?: bundledModelUrl
-    val activeAnimationName = when {
-        isSpeaking -> companion.speakingAnimationName.ifBlank { companion.idleAnimationName }
-        isListening -> companion.listeningAnimationName.ifBlank { companion.idleAnimationName }
-        emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL ->
-            companion.thinkingAnimationName.ifBlank { companion.idleAnimationName }
-        else -> companion.idleAnimationName
-    }
-    val baseAccent by animateColorAsState(
-        targetValue = when {
-            isSpeaking -> NeonEmerald
-            isListening -> ElectricCyan
-            emotion == CompanionEmotion.EXCITED -> MikasaCrimson
-            emotion == CompanionEmotion.THINKING || emotion == CompanionEmotion.ANALYTICAL -> ErenAzure
-            isEren -> ErenAzure
-            else -> MikasaCrimson
-        },
-        animationSpec = tween(350),
-        label = "avatarAccent"
-    )
-
-    val infiniteTransition = rememberInfiniteTransition(label = "avatarPulse")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isSpeaking || isListening) 750 else 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseVal"
-    )
-    val orbitAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbitAngle"
-    )
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier.size(size + 36.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                val outerRadius = (this.size.minDimension / 2f) - 4f
-                val innerRadius = outerRadius * 0.84f
-
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(baseAccent.copy(alpha = 0.34f + 0.16f * pulse), Color.Transparent),
-                        center = center,
-                        radius = outerRadius
-                    ),
-                    radius = outerRadius,
-                    center = center
-                )
-
-                // Outer orbital HUD ring
-                drawArc(
-                    color = baseAccent.copy(alpha = 0.9f),
-                    startAngle = orbitAngle,
-                    sweepAngle = 115f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - outerRadius, center.y - outerRadius),
-                    size = Size(outerRadius * 2f, outerRadius * 2f),
-                    style = Stroke(width = 3.5f, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = ElectricCyan.copy(alpha = 0.65f),
-                    startAngle = orbitAngle + 180f,
-                    sweepAngle = 95f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - outerRadius, center.y - outerRadius),
-                    size = Size(outerRadius * 2f, outerRadius * 2f),
-                    style = Stroke(width = 2.5f, cap = StrokeCap.Round)
-                )
-
-                // Counter-rotating inner precision arc
-                drawArc(
-                    color = CyberViolet.copy(alpha = 0.55f),
-                    startAngle = -orbitAngle * 1.4f,
-                    sweepAngle = 70f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - innerRadius, center.y - innerRadius),
-                    size = Size(innerRadius * 2f, innerRadius * 2f),
-                    style = Stroke(width = 2.0f, cap = StrokeCap.Round)
-                )
-
-                // Calibration HUD ticks
-                for (i in 0 until 12) {
-                    val deg = i * 30f + (orbitAngle * 0.25f)
-                    val rad = deg * (PI / 180.0)
-                    val p1 = Offset(
-                        center.x + (outerRadius - 5f) * cos(rad).toFloat(),
-                        center.y + (outerRadius - 5f) * sin(rad).toFloat()
-                    )
-                    val p2 = Offset(
-                        center.x + (outerRadius - 1f) * cos(rad).toFloat(),
-                        center.y + (outerRadius - 1f) * sin(rad).toFloat()
-                    )
-                    drawLine(
-                        color = baseAccent.copy(alpha = if (i % 3 == 0) 0.7f else 0.25f),
-                        start = p1,
-                        end = p2,
-                        strokeWidth = 1.8f
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier.size(size),
-                contentAlignment = Alignment.Center
-            ) {
-                if (stageModelUrl != null) {
-                    CompanionModelViewer(
-                        modelUrl = stageModelUrl,
-                        modelName = companion.name,
-                        animationName = activeAnimationName,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Text(
-                        text = "3D model pending",
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 2.dp),
-                shape = RoundedCornerShape(50),
-                color = ObsidianVoid.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, baseAccent.copy(alpha = 0.75f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    if (isSpeaking || isListening) {
-                        AudioWaveBars(color = baseAccent, phase = pulse)
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(baseAccent)
-                        )
-                    }
-                    Text(
-                        text = when {
-                            isSpeaking -> "Speaking"
-                            isListening -> "Listening"
-                            else -> emotion.label
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = baseAccent
-                    )
-                }
-            }
-        }
-
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        EnergyCircle(
+            companionId = companion.id,
+            emotion = emotion,
+            isSpeaking = isSpeaking,
+            isListening = isListening,
+            size = size + 12.dp,
+            animate = true
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(companion.name, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+        Text(status, style = MaterialTheme.typography.labelSmall, color = accent)
         if (onSwitchCompanion != null) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(50),
-                color = CharcoalSurface.copy(alpha = 0.92f),
+                color = CharcoalSurface,
                 border = BorderStroke(1.dp, GlassBorder)
             ) {
                 Row(
@@ -514,22 +229,12 @@ fun CompanionAvatarStage(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CompanionPill(
-                        name = "Mikasa",
-                        avatarRes = R.drawable.img_mikasa_avatar,
-                        selected = !isEren,
-                        accent = MikasaCrimson,
-                        tag = "switch_mikasa_button",
-                        onClick = { onSwitchCompanion("mikasa") }
-                    )
-                    CompanionPill(
-                        name = "Eren",
-                        avatarRes = R.drawable.img_eren_avatar,
-                        selected = isEren,
-                        accent = ErenAzure,
-                        tag = "switch_eren_button",
-                        onClick = { onSwitchCompanion("eren") }
-                    )
+                    CompanionPill("Mikasa", !companion.id.equals("eren", true), MikasaCrimson, "switch_mikasa_button") {
+                        onSwitchCompanion("mikasa")
+                    }
+                    CompanionPill("Eren", companion.id.equals("eren", true), ErenAzure, "switch_eren_button") {
+                        onSwitchCompanion("eren")
+                    }
                 }
             }
         }
@@ -562,40 +267,23 @@ private fun AudioWaveBars(color: Color, phase: Float) {
 @Composable
 private fun CompanionPill(
     name: String,
-    avatarRes: Int,
     selected: Boolean,
     accent: Color,
     tag: String,
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .testTag(tag)
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick),
+        modifier = Modifier.testTag(tag).clip(RoundedCornerShape(50)).clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
         color = if (selected) accent.copy(alpha = 0.24f) else Color.Transparent,
         border = if (selected) BorderStroke(1.dp, accent.copy(alpha = 0.85f)) else null
     ) {
-        Row(
-            modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Image(
-                painter = painterResource(id = avatarRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-            )
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) TextPrimary else TextSecondary
-            )
-        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) TextPrimary else TextSecondary,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+        )
     }
 }
 

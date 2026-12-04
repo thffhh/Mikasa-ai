@@ -423,31 +423,10 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
     var newCharVoiceRate by remember { mutableStateOf(1.0f) }
     var newCharVoiceName by remember { mutableStateOf("") }
     var newCharVoiceLanguage by remember { mutableStateOf("bn-BD") }
-    var newCharAvatarImageUrl by remember { mutableStateOf("") }
-    var newCharAvatarModelUrl by remember { mutableStateOf("") }
     var newCharVoiceAssetUrl by remember { mutableStateOf("") }
-    var newCharIdleAnimation by remember { mutableStateOf("") }
-    var newCharSpeakingAnimation by remember { mutableStateOf("") }
-    var newCharListeningAnimation by remember { mutableStateOf("") }
-    var newCharThinkingAnimation by remember { mutableStateOf("") }
 
     fun uploadTargetId(): String = editingCharacterId.ifBlank {
         newCharName.lowercase().replace(Regex("[^a-z0-9_]"), "_").take(64)
-    }
-
-    val avatarAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && uploadTargetId().isNotBlank()) {
-            viewModel.adminUploadCharacterAsset(uploadTargetId(), "avatar", uri) { newCharAvatarImageUrl = it }
-        } else if (uri != null) {
-            viewModel.reportBanner("Enter the companion name before uploading an asset.")
-        }
-    }
-    val modelAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && uploadTargetId().isNotBlank()) {
-            viewModel.adminUploadCharacterAsset(uploadTargetId(), "model", uri) { newCharAvatarModelUrl = it }
-        } else if (uri != null) {
-            viewModel.reportBanner("Enter the companion name before uploading an asset.")
-        }
     }
     val voiceAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && uploadTargetId().isNotBlank()) {
@@ -464,7 +443,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SectionHeader("Admin Control Center", "Server-enforced RBAC · Remote Config & Character Studio")
+                SectionHeader("Admin Control Center", "Server-enforced RBAC · Remote Config & Companion Voice Profiles")
             }
 
             item {
@@ -551,9 +530,9 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
 
             item {
                 GlassCard(accentColor = MikasaCrimson) {
-                    Text("CHARACTER STUDIO · ADD OR UPDATE AI COMPANION", style = MaterialTheme.typography.labelSmall, color = MikasaCrimson)
+                    Text("COMPANION PROFILE & VOICE STUDIO", style = MaterialTheme.typography.labelSmall, color = MikasaCrimson)
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(value = newCharName, onValueChange = { newCharName = it }, label = { Text("Character name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newCharName, onValueChange = { newCharName = it }, label = { Text("Companion name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Female", "Male").forEach { g ->
@@ -585,23 +564,8 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         }
                     }
                     OutlinedTextField(value = newCharVoiceLanguage, onValueChange = { newCharVoiceLanguage = it.take(20) }, label = { Text("Voice language tag") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = newCharAvatarImageUrl, onValueChange = { newCharAvatarImageUrl = it.take(500) }, label = { Text("Avatar image URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = newCharAvatarModelUrl, onValueChange = { newCharAvatarModelUrl = it.take(500) }, label = { Text("3D GLB model URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = newCharVoiceAssetUrl, onValueChange = { newCharVoiceAssetUrl = it.take(500) }, label = { Text("Voice sample URL (HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("GLB animation names (must match animations embedded in the model)", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
-                    OutlinedTextField(value = newCharIdleAnimation, onValueChange = { newCharIdleAnimation = it.take(120) }, label = { Text("Idle animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = newCharSpeakingAnimation, onValueChange = { newCharSpeakingAnimation = it.take(120) }, label = { Text("Speaking animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = newCharListeningAnimation, onValueChange = { newCharListeningAnimation = it.take(120) }, label = { Text("Listening animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = newCharThinkingAnimation, onValueChange = { newCharThinkingAnimation = it.take(120) }, label = { Text("Thinking animation name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (viewModel.userEmail.equals("devineitachi6@gmail.com", ignoreCase = true)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(onClick = { avatarAssetPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
-                                Text("Upload Image", color = ElectricCyan)
-                            }
-                            OutlinedButton(onClick = { modelAssetPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
-                                Text("Upload GLB", color = ElectricCyan)
-                            }
-                        }
                         OutlinedButton(onClick = { voiceAssetPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Upload Voice Sample", color = ElectricCyan)
                         }
@@ -614,9 +578,9 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
-                    Text("Voice is selected from voices installed on this device. A valid HTTPS GLB URL opens the interactive 3D viewer; large models may be slow on low-RAM phones. Avatar image remains the fallback.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Voice selection uses installed Android TTS voices. Mikasa is Female and Eren is Male; matching gender-labelled voices are preferred when the device exposes them, otherwise pitch and the device default voice are used.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     OutlinedButton(
-                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName) },
+                        onClick = { viewModel.voiceEngine.speak("হ্যালো, আমি ${newCharName.ifBlank { "তোমার AI companion" }}। কেমন আছো?", newCharVoiceLanguage, newCharVoicePitch, newCharVoiceRate, newCharVoiceName, newCharGender) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Preview Bangla Voice", color = ElectricCyan)
@@ -637,13 +601,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                         voiceRate = newCharVoiceRate.toDouble(),
                                         voiceName = newCharVoiceName,
                                         voiceLanguageTag = newCharVoiceLanguage,
-                                        avatarImageUrl = newCharAvatarImageUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
-                                        avatarModelUrl = newCharAvatarModelUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
                                         voiceAssetUrl = newCharVoiceAssetUrl.takeIf { it.startsWith("https://", true) }.orEmpty(),
-                                        idleAnimationName = newCharIdleAnimation,
-                                        speakingAnimationName = newCharSpeakingAnimation,
-                                        listeningAnimationName = newCharListeningAnimation,
-                                        thinkingAnimationName = newCharThinkingAnimation,
                                         accentColorHex = if (newCharGender == "Female") "#F43F5E" else "#38BDF8",
                                         enabled = newCharEnabled
                                     )
@@ -657,13 +615,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                                 newCharVoicePitch = if (newCharGender == "Female") 1.1f else 0.85f
                                 newCharVoiceRate = 1.0f
                                 newCharVoiceName = ""
-                                newCharAvatarImageUrl = ""
-                                newCharAvatarModelUrl = ""
                                 newCharVoiceAssetUrl = ""
-                                newCharIdleAnimation = ""
-                                newCharSpeakingAnimation = ""
-                                newCharListeningAnimation = ""
-                                newCharThinkingAnimation = ""
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -692,13 +644,7 @@ fun AdminControlScreen(viewModel: MikasaViewModel) {
                         newCharVoiceRate = c.voiceRate.toFloat()
                         newCharVoiceName = c.voiceName
                         newCharVoiceLanguage = c.voiceLanguageTag.ifBlank { "bn-BD" }
-                        newCharAvatarImageUrl = c.avatarImageUrl
-                        newCharAvatarModelUrl = c.avatarModelUrl
                         newCharVoiceAssetUrl = c.voiceAssetUrl
-                        newCharIdleAnimation = c.idleAnimationName
-                        newCharSpeakingAnimation = c.speakingAnimationName
-                        newCharListeningAnimation = c.listeningAnimationName
-                        newCharThinkingAnimation = c.thinkingAnimationName
                     }
                 ) {
                     Text("${c.name} (${c.gender}) · v${c.version}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)

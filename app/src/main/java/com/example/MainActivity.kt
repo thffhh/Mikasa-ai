@@ -94,7 +94,6 @@ import com.example.ui.screens.AdminControlScreen
 import com.example.ui.screens.AppsDiscoveryScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChatScreen
-import com.example.ui.screens.CharacterStudioScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.LiveVoiceScreen
@@ -148,7 +147,6 @@ private val secondaryRouteTitles = mapOf(
     "settings" to "Settings",
     "profile" to "Profile & Account",
     "admin" to "Admin Control Center",
-    "character" to "3D Character Studio"
 )
 
 class MainActivity : ComponentActivity() {
@@ -328,15 +326,13 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Image(
-                                        painter = painterResource(
-                                            id = if (activeCompanionId == "eren") R.drawable.img_eren_avatar else R.drawable.img_mikasa_avatar
-                                        ),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clip(CircleShape)
+                                    com.example.ui.components.EnergyCircle(
+                                        companionId = activeCompanionId,
+                                        emotion = com.example.data.model.CompanionEmotion.NEUTRAL,
+                                        isSpeaking = false,
+                                        isListening = false,
+                                        size = 20.dp,
+                                        animate = false
                                     )
                                     Text(
                                         text = if (activeCompanionId == "eren") "Eren" else "Mikasa",
@@ -429,12 +425,6 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                 HomeScreen(
                                     viewModel = viewModel,
                                     onNavigate = { navigateToRoute(it) }
-                                )
-                            }
-                            composable("character") {
-                                CharacterStudioScreen(
-                                    viewModel = viewModel,
-                                    onOpenAdmin = { navigateToRoute("admin") }
                                 )
                             }
                             composable("chat") {

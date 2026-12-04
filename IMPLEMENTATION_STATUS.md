@@ -17,3 +17,8 @@
 | Research, Projects, Tasks, Memories | Implemented | Live GitHub REST + Gemini synthesis, plus full CRUD screens synced to Firestore. |
 | Admin Control Center & Audit | Implemented | RBAC gated in `firestore.rules` + `AdminControlScreen` + `auditLogs`. |
 | Android 11 APK Sandboxing Honesty | Enforced | Protected APKs cannot be re-signed or embedded without root/Play Integrity violations; reported honestly via Mode B/C. |
+
+
+## Supabase migration progress
+
+| Supabase PostgREST data layer | Initial profile/settings/conversation/message slice added (not wired into the UI yet) | `SupabaseRestClient.kt` and `SupabaseCoreRepository.kt`; uses the signed-in user's encrypted JWT and RLS, with no service-role key. Firebase-backed app repositories remain active until full migration. |

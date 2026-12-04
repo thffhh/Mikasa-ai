@@ -423,22 +423,35 @@ private fun LiveAudioCallPanel(
             return
         }
         if (engine != null) return
-        runCatching {
-            WebRtcAudioCallEngine(
-                context = context,
-                onLocalIceCandidate = { candidate ->
-                    scope.launch {
-                        repository.addIceCandidate(callId, fromCaller = isCaller, candidate = candidate)
-                            .onFailure { callStatus = it.localizedMessage ?: "Could not send network candidate." }
-                    }
-                },
-                onConnectionState = { state -> callStatus = "WebRTC: $state" }
-            )
-        }.onSuccess {
-            engine = it
-            callStatus = "Audio engine started. Negotiating a secure peer connection…"
-        }.onFailure {
-            callStatus = it.localizedMessage ?: "Could not start live audio."
+        scope.launch {
+            callStatus = "Requesting short-lived relay credentials…"
+            val turnResult = TurnCredentialProvider.fetchIceServers(context)
+            val relayServers = turnResult.getOrElse {
+                callStatus = "TURN unavailable; trying direct STUN connection. ${it.localizedMessage ?: ""}"
+                emptyList()
+            }
+            runCatching {
+                WebRtcAudioCallEngine(
+                    context = context,
+                    onLocalIceCandidate = { candidate ->
+                        scope.launch {
+                            repository.addIceCandidate(callId, fromCaller = isCaller, candidate = candidate)
+                                .onFailure { callStatus = it.localizedMessage ?: "Could not send network candidate." }
+                        }
+                    },
+                    onConnectionState = { state -> callStatus = "WebRTC: $state" },
+                    providedIceServers = relayServers
+                )
+            }.onSuccess {
+                engine = it
+                callStatus = if (relayServers.isNotEmpty()) {
+                    "Secure relay ready. Negotiating audio…"
+                } else {
+                    "Direct connection fallback. Some mobile networks may block this call."
+                }
+            }.onFailure {
+                callStatus = it.localizedMessage ?: "Could not start live audio."
+            }
         }
     }
 

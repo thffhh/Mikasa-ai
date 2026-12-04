@@ -69,7 +69,6 @@ object ReminderScheduler {
     }
 
     internal fun show(context: Context, id: Long, title: String) {
-        prefs(context).edit().remove(KEY_PREFIX + id).apply()
         createChannel(context)
         val openApp = PendingIntent.getActivity(
             context, id.hashCode(),
@@ -85,7 +84,8 @@ object ReminderScheduler {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), notification) }
+        val posted = runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), notification) }.isSuccess
+        if (posted) prefs(context).edit().remove(KEY_PREFIX + id).apply()
     }
 
     private fun scheduleAlarm(context: Context, reminder: LocalReminder) {

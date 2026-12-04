@@ -45,6 +45,12 @@ class UserHandleRepository(
                 "displayName" to displayName,
                 "updatedAt" to FieldValue.serverTimestamp()
             ))
+            transaction.set(db.collection("public_users").document(uid), mapOf(
+                "uid" to uid,
+                "handle" to handle,
+                "displayName" to displayName,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
             handle
         }.await()
     }

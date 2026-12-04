@@ -22,8 +22,9 @@ object PushTokenManager {
         if (uid == null) { onComplete(); return }
         runCatching {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (!task.isSuccessful) { onComplete(); return@addOnCompleteListener }
                 val token = task.result
-                if (!task.isSuccessful || token.isNullOrBlank()) { onComplete(); return@addOnCompleteListener }
+                if (token.isNullOrBlank()) { onComplete(); return@addOnCompleteListener }
                 FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
                     .collection("users").document(uid).collection("device_tokens").document(tokenDocumentId(token))
                     .delete().addOnCompleteListener { onComplete() }

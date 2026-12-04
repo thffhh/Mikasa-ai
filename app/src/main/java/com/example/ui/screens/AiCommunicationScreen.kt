@@ -38,6 +38,8 @@ import com.example.data.repository.AiCallSessionRepository
 import com.example.device.VoiceEngine
 import com.example.device.WebRtcAudioCallEngine
 import com.example.device.TurnCredentialProvider
+import com.example.device.ActiveCallCommand
+import com.example.device.ActiveCallCommandBus
 import com.example.data.ai.MikasaAiEngine
 import com.example.data.model.DefaultCompanions
 import kotlinx.coroutines.flow.collect
@@ -443,6 +445,8 @@ private fun LiveAudioCallPanel(
                 )
             }.onSuccess {
                 engine = it
+                it.setMuted(muted)
+                it.setSpeakerEnabled(speaker)
                 callStatus = if (relayServers.isNotEmpty()) {
                     "Secure relay ready. Negotiating audio…"
                 } else {
@@ -457,6 +461,40 @@ private fun LiveAudioCallPanel(
     DisposableEffect(engine) {
         onDispose {
             engine?.close()
+        }
+    }
+
+    LaunchedEffect(callId) {
+        ActiveCallCommandBus.commands.collect { command ->
+            when (command) {
+                ActiveCallCommand.MUTE -> {
+                    muted = true
+                    engine?.setMuted(true)
+                    callStatus = "Microphone muted."
+                }
+                ActiveCallCommand.UNMUTE -> {
+                    muted = false
+                    engine?.setMuted(false)
+                    callStatus = "Microphone unmuted."
+                }
+                ActiveCallCommand.SPEAKER_ON -> {
+                    speaker = true
+                    engine?.setSpeakerEnabled(true)
+                    callStatus = "Speaker enabled."
+                }
+                ActiveCallCommand.SPEAKER_OFF -> {
+                    speaker = false
+                    engine?.setSpeakerEnabled(false)
+                    callStatus = "Speaker disabled."
+                }
+                ActiveCallCommand.END -> {
+                    repository.endCall(callId)
+                    engine?.close()
+                    engine = null
+                    callStatus = "Call ended by voice command."
+                    onClose()
+                }
+            }
         }
     }
 

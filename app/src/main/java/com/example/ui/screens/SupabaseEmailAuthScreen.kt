@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +50,24 @@ fun SupabaseEmailAuthScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
+
+    // Restore an encrypted, unexpired Supabase session before showing the login form.
+    // Expired sessions are refreshed by SupabaseAuthClient; invalid sessions fall back
+    // to the normal sign-in screen without exposing tokens in UI or logs.
+    LaunchedEffect(client) {
+        try {
+            val restored = client.restoreSession()
+            if (restored != null) {
+                onAuthenticated(restored)
+            }
+        } catch (error: Exception) {
+            message = error.message ?: "Unable to restore your session. Please sign in again."
+        } finally {
+            busy = false
+        }
+    }
 
     Column(
         modifier = modifier.padding(24.dp),
@@ -75,7 +92,8 @@ fun SupabaseEmailAuthScreen(
                 label = { Text("Display name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                enabled = !busy
             )
             Spacer(Modifier.height(10.dp))
         }
@@ -87,7 +105,8 @@ fun SupabaseEmailAuthScreen(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(14.dp),
+            enabled = !busy
         )
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
@@ -98,7 +117,8 @@ fun SupabaseEmailAuthScreen(
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(14.dp),
+            enabled = !busy
         )
         Spacer(Modifier.height(14.dp))
 

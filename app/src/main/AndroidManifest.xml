@@ -90,16 +90,17 @@
         </service>
 
         <receiver
-            android:name=".device.ReminderAlarmReceiver"
+            android:name=".device.ReminderBootReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="com.example.action.SHOW_REMINDER" />
-            </intent-filter>
         </receiver>
+        <receiver
+            android:name=".device.ReminderAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <service
             android:name=".media.MikasaMediaService"

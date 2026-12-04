@@ -120,6 +120,44 @@ fun NotificationIntelligenceScreen() {
                 }
             }
             item {
+                GlassCard(accentColor = AmberSignal) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("QUIET HOURS", color = AmberSignal, style = MaterialTheme.typography.labelSmall)
+                            Text("Pause local digest capture during selected hours", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = quietEnabled, onCheckedChange = { quietEnabled = it })
+                    }
+                    if (quietEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { chooseQuietTime(quietStart) { quietStart = it } },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("From ${formatMinute(quietStart)}") }
+                            OutlinedButton(
+                                onClick = { chooseQuietTime(quietEnd) { quietEnd = it } },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Until ${formatMinute(quietEnd)}") }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            NotificationIntelligenceStore.saveQuietHours(context, quietEnabled, quietStart, quietEnd)
+                            NotificationIntelligenceStore.saveAllowedPackages(context, selected)
+                            status = "Notification preferences saved."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Save notification preferences") }
+                }
+            }
+            item {
                 GlassCard(accentColor = ElectricCyan) {
                     Text("APP ALLOWLIST (${selected.size} selected)", color = ElectricCyan, style = MaterialTheme.typography.labelSmall)
                     Text("Only selected apps are inspected. Unselected apps are ignored.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -144,6 +182,7 @@ fun NotificationIntelligenceScreen() {
                     Button(
                         onClick = {
                             NotificationIntelligenceStore.saveAllowedPackages(context, selected)
+                            NotificationIntelligenceStore.saveQuietHours(context, quietEnabled, quietStart, quietEnd)
                             status = "Saved ${selected.size} selected apps."
                         },
                         modifier = Modifier.fillMaxWidth()

@@ -155,3 +155,13 @@ All entries above remain in the product backlog. They are not all implemented to
 - No social feed, public directory, profile discovery, posts, likes, groups, or public social graph.
 - Live audio, WebRTC signaling, push announcements, wake word, and speaker/mute/hold/resume/end controls remain future implementation work.
 - See `docs/AI_TO_AI_COMMUNICATION.md` for exact status and release gates.
+
+
+## Local productivity and notification phase (PR #16)
+
+- On-device Reminder Center: create, list and delete scheduled reminders.
+- Android AlarmManager reminders are restored after reboot and use best-effort delivery under Doze.
+- Explicitly timed reminder commands can be routed from natural-language voice/text input; no missing time is invented.
+- Notification Intelligence requires the user to enable Android Notification Access and select allowed apps.
+- Selected-app notification snippets are held in a capped in-memory digest only; no cloud upload, AI submission, analytics, or persistent content storage.
+- Remaining notification priorities, quiet hours, background announcements and AI summaries are separate future work.

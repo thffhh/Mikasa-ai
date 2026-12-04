@@ -12,10 +12,10 @@ Mikasa and Eren's ordinary text conversations use the OpenAI Responses API throu
    ```
 
 3. Paste the key into the interactive terminal prompt. Do not put it in chat, GitHub source, Gradle files, or the Android app.
-4. Deploy the backend functions:
+4. Deploy the Firestore rules and backend functions:
 
    ```bash
-   firebase deploy --only functions:chatWithOpenAI,functions:adminListUsers --project mikasa-ai-96abe
+   firebase deploy --only firestore:rules,functions:chatWithOpenAI,functions:adminListUsers --project mikasa-ai-96abe
    ```
 
 Firebase Functions deployment may require the Firebase project to be on the Blaze billing plan. OpenAI API usage is billed separately by OpenAI; ChatGPT subscriptions do not include API credit.

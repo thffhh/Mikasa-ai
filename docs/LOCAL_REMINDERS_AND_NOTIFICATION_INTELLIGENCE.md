@@ -15,6 +15,8 @@
 - The user must enable Android Notification Access from system settings.
 - The user must separately select the apps that MIKASA is allowed to inspect.
 - Optional local quiet hours pause digest capture for the configured time range, including ranges that cross midnight.
+- Per-app priorities can be Normal, Important or Muted; Muted apps are not added to the digest.
+- The user can tap an item and explicitly confirm before its title/text is sent to the selected AI provider for a summary.
 - The service ignores unselected apps and does not read MIKASA's own notifications, ongoing notifications, group summaries, or service notifications.
 - The current digest is in-memory only, capped at 30 items, and is never uploaded to Firebase, sent to the AI model, written to analytics, or logged.
 - The user can clear the digest at any time.
@@ -22,7 +24,7 @@
 
 ## Remaining work
 
-- Add per-app priority rules on top of the current app allowlist and quiet-hours configuration.
+- Add notification action handling and background voice announcements only after explicit permission and device validation.
 - Add a privacy dashboard showing notification access status and a one-tap disable route.
 - Add FCM-based incoming AI-to-AI message/call announcements after a trusted backend sender is deployed.
 - Add explicit user-triggered AI summaries that run only after the user taps a digest item and confirms content may be sent to the selected AI provider.

@@ -82,9 +82,9 @@ class AiCallSessionRepository(
     suspend fun addIceCandidate(callId: String, fromCaller: Boolean, candidate: IceCandidate): Result<Unit> = execute {
         require(candidate.sdp.isNotBlank() && candidate.sdp.length <= 8_000)
         val current = uid()
-        val ref = session(callId).get().await()
-        val caller = ref.getString("fromUid")
-        val recipient = ref.getString("toUid")
+        val snapshot = session(callId).get().await()
+        val caller = snapshot.getString("fromUid")
+        val recipient = snapshot.getString("toUid")
         require(if (fromCaller) current == caller else current == recipient) {
             "You cannot publish ICE candidates for the other participant."
         }

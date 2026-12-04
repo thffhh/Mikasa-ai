@@ -110,11 +110,12 @@
             android:exported="false" />
 
         <service
-            android:name=".device.MikasaMessagingService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
+            android:name=".device.MikasaRealtimeNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled persistent Supabase Realtime connection for incoming Mikasa messages and audio call notifications" />
         </service>
 
         <service

@@ -127,7 +127,7 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.companionAccentColor
 import com.example.ui.viewmodel.MikasaViewModel
 import com.example.device.WakePhraseService
-import com.example.device.MikasaMessagingService
+import com.example.device.MikasaRealtimeNotificationService
 
 private data class TopNavItem(
     val route: String,
@@ -242,7 +242,7 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
     val context = LocalContext.current
     val launchActivity = context as? MainActivity
     val wakeCompanionId = launchActivity?.intent?.getStringExtra(WakePhraseService.EXTRA_WAKE_COMPANION)
-    val notificationRoute = launchActivity?.intent?.getStringExtra(MikasaMessagingService.EXTRA_OPEN_ROUTE)
+    val notificationRoute = launchActivity?.intent?.getStringExtra(MikasaRealtimeNotificationService.EXTRA_OPEN_ROUTE)
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "home"

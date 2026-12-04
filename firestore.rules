@@ -446,6 +446,40 @@ service cloud.firestore {
              get(communicationSettingsPath(uid)).data.allowCalls == true;
     }
 
+    // Public handle lookup exposes only a chosen handle and display name.
+    match /user_handles/{handle} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasAll(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['handle', 'ownerUid', 'displayName', 'updatedAt']) &&
+        request.resource.data.handle == handle &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() >= 1 &&
+        request.resource.data.displayName.size() <= 80 &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.handle == handle &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /public_users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if isSignedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasAll(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'handle', 'displayName', 'updatedAt']) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.handle is string &&
+        request.resource.data.displayName is string &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
     match /users/{userId}/device_tokens/{tokenId} {
       allow get, list: if isOwner(userId);
       allow create, update: if isOwner(userId) &&
@@ -475,7 +509,7 @@ service cloud.firestore {
     match /ai_messages/{messageId} {
       allow create: if isSignedIn() &&
         isValidId(messageId) &&
-        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'body', 'status', 'createdAt', 'updatedAt']) &&
         request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'body', 'status', 'createdAt', 'updatedAt']) &&
         request.resource.data.fromUid == request.auth.uid &&
         request.resource.data.toUid is string &&
@@ -506,7 +540,7 @@ service cloud.firestore {
     match /ai_calls/{callId} {
       allow create: if isSignedIn() &&
         isValidId(callId) &&
-        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'fromHandle', 'fromDisplayName', 'callType', 'status', 'createdAt', 'updatedAt']) &&
         request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'callType', 'status', 'createdAt', 'updatedAt']) &&
         request.resource.data.fromUid == request.auth.uid &&
         request.resource.data.toUid is string &&

@@ -385,7 +385,7 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow get: if isValidId(characterId) && isSignedIn();
       allow create: if isValidId(characterId) && isAdmin() &&
-                       incoming().keys().hasAll(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'idleAnimationName', 'speakingAnimationName', 'listeningAnimationName', 'thinkingAnimationName', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'voiceAssetUrl', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['name', 'gender', 'tagline', 'personality', 'systemPrompt', 'voicePitch', 'voiceRate', 'voiceName', 'voiceLanguageTag', 'avatarImageUrl', 'avatarModelUrl', 'voiceAssetUrl', 'idleAnimationName', 'speakingAnimationName', 'listeningAnimationName', 'thinkingAnimationName', 'accentColorHex', 'enabled', 'version', 'createdAt', 'updatedAt']) &&
                        isValidCharacter(incoming());
       allow update: if isValidId(characterId) && isAdmin() &&
@@ -431,5 +431,96 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(adminUid) && isAdmin();
     }
+    // --- CONSENT-GATED AI-TO-AI COMMUNICATION ---
+    function communicationSettingsPath(uid) {
+      return /databases/$(database)/documents/users/$(uid)/communication_settings/preferences;
+    }
+
+    function allowsAiMessages(uid) {
+      return exists(communicationSettingsPath(uid)) &&
+             get(communicationSettingsPath(uid)).data.allowMessages == true;
+    }
+
+    function allowsAiCalls(uid) {
+      return exists(communicationSettingsPath(uid)) &&
+             get(communicationSettingsPath(uid)).data.allowCalls == true;
+    }
+
+    match /users/{userId}/communication_settings/{settingsId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        settingsId == 'preferences' &&
+        request.resource.data.keys().hasAll(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['userId', 'allowMessages', 'allowCalls', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.allowMessages is bool &&
+        request.resource.data.allowCalls is bool &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId) && settingsId == 'preferences';
+    }
+
+    match /ai_messages/{messageId} {
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'body', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.body is string &&
+        request.resource.data.body.size() >= 1 &&
+        request.resource.data.body.size() <= 4000 &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiMessages(request.auth.uid) &&
+        allowsAiMessages(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        resource.data.toUid == request.auth.uid &&
+        resource.data.status == 'PENDING' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.status in ['ACCEPTED', 'DECLINED', 'READ'] &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /ai_calls/{callId} {
+      allow create: if isSignedIn() &&
+        isValidId(callId) &&
+        request.resource.data.keys().hasAll(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromCompanionId', 'toCompanionId', 'callType', 'status', 'createdAt', 'updatedAt']) &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid.size() >= 1 &&
+        request.resource.data.toUid.size() <= 128 &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.fromCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.toCompanionId in ['mikasa', 'eren'] &&
+        request.resource.data.callType == 'AUDIO' &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        allowsAiCalls(request.auth.uid) &&
+        allowsAiCalls(request.resource.data.toUid);
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if isSignedIn() &&
+        ((resource.data.toUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status in ['ACCEPTED', 'DECLINED']) ||
+         (resource.data.fromUid == request.auth.uid &&
+          resource.data.status == 'PENDING' &&
+          request.resource.data.status == 'CANCELLED')) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
   }
 }

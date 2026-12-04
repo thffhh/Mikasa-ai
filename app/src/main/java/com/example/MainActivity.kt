@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Window
@@ -91,6 +92,7 @@ import com.example.data.repository.safeAuthOrNull
 import com.example.media.MediaPlaybackBus
 import com.example.ui.components.ConfirmationActionDialog
 import com.example.ui.screens.AdminControlScreen
+import com.example.ui.screens.AiCommunicationScreen
 import com.example.ui.screens.AppsDiscoveryScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChatScreen
@@ -131,7 +133,8 @@ private val topNavItems = listOf(
     TopNavItem("chat", "AI Chat", Icons.Rounded.AutoAwesome),
     TopNavItem("apps", "Apps", Icons.Rounded.Apps),
     TopNavItem("workspace", "Workspace", Icons.Rounded.Window),
-    TopNavItem("hub", "Universe", Icons.Rounded.Dashboard)
+    TopNavItem("hub", "Universe", Icons.Rounded.Dashboard),
+    TopNavItem("connect", "Connect", Icons.Rounded.People)
 )
 
 private val secondaryRouteTitles = mapOf(
@@ -147,6 +150,7 @@ private val secondaryRouteTitles = mapOf(
     "settings" to "Settings",
     "profile" to "Profile & Account",
     "admin" to "Admin Control Center",
+    "connect" to "AI Connections",
 )
 
 class MainActivity : ComponentActivity() {
@@ -454,6 +458,9 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                             }
                             composable("voice") {
                                 LiveVoiceScreen(viewModel = viewModel)
+                            }
+                            composable("connect") {
+                                AiCommunicationScreen()
                             }
                             composable("phone") {
                                 PhoneAssistantScreen(viewModel = viewModel)

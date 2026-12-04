@@ -52,7 +52,7 @@ import org.webrtc.IceCandidate
 fun AiCommunicationScreen() {
     val context = LocalContext.current
     val repository = remember(context) { AiCommunicationRepository(context) }
-    val handleRepository = remember { UserHandleRepository() }
+    val handleRepository = remember(context) { UserHandleRepository(context) }
     val aiEngine = remember { MikasaAiEngine() }
     val announcementVoice = remember(context) { VoiceEngine(context) }
     var initialInboxLoaded by remember { mutableStateOf(false) }
@@ -104,12 +104,12 @@ fun AiCommunicationScreen() {
             newCall != null -> {
                 announcedRequestIds.add(newCall.id)
                 val profile = if (newCall.toCompanionId == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
-                profile to "You have an incoming audio call request from ${newCall.fromCompanionId}. Say accept or reject."
+                profile to "You have an incoming audio call request from ${newCall.fromDisplayName.ifBlank { newCall.fromHandle.ifBlank { "a Mikasa user" } }}. Say accept or reject."
             }
             newMessage != null -> {
                 announcedRequestIds.add(newMessage.id)
                 val profile = if (newMessage.toCompanionId == "eren") DefaultCompanions.eren else DefaultCompanions.mikasa
-                profile to "You have a new message request from ${newMessage.fromCompanionId}. Open AI Connections to accept or reject."
+                profile to "You have a new message request from ${newMessage.fromDisplayName.ifBlank { newMessage.fromHandle.ifBlank { "a Mikasa user" } }}. Open AI Connections to accept or reject."
             }
             else -> null
         }

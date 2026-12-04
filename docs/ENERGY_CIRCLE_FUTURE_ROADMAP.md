@@ -75,9 +75,35 @@ The following items have initial implementation in the active feature branches; 
 The following roadmap items remain incomplete and must not be presented as available:
 
 - **AI-to-AI live calls:** WebRTC media/signaling, TURN relay configuration, foreground call service, and real speaker/mute/hold/resume/end controls.
-- **AI-to-AI background alerts:** push delivery and announcements while the app is not open.
-- **Wake word:** an on-device keyword-spotting engine, visible foreground microphone indicator, opt-in flow, disable control, and battery testing.
+- **AI-to-AI background alerts (source implemented):** FCM Android token registration, user-owned token rules, Android incoming-request notifications, and Firebase Functions v2 triggers for message/call invitations. Cloud Functions are not deployed; Firebase config, project billing/permissions and physical-device delivery tests remain.
+- **Wake phrase (initial implementation):** opt-in foreground microphone listener, persistent notification with Stop action, on-device recognizer first, explicit opt-in for system/cloud fallback, and tap-to-open companion voice screen. Dedicated low-power DSP keyword spotting and Android 11 device testing remain incomplete.
 - **Notification intelligence:** quiet hours, priority rules, background push announcements, and user-triggered AI summaries.
-- **Production hardening:** deployed Firestore rules, backend rate limits/blocking, Android 11 physical-device validation, and signed release APK.
+- **Goal-to-Action (initial implementation):** AI-generated 3–7 step plan preview and explicit approval to create tasks. Autonomous multi-step execution, cancellation/recovery and audit UI remain incomplete.
+- **Privacy Center (initial implementation):** permission inventory and Android settings shortcuts. Full data export/deletion and cloud account erasure remain incomplete.
+- **Production hardening:** deploy Firestore rules and Cloud Functions, backend rate limits/blocking, Android 11 physical-device validation, and signed release APK.
 
 Do not infer that creating a PR or passing CI means the user's Firebase project has been configured or the app has been tested on their phone.
+
+
+## Delivery status — wake phrase, privacy and mission planner
+
+Initial implementation is on the next feature branch, pending Android CI:
+
+- Wake phrase listener: visible microphone foreground service, Stop action, on-device-first recognition, explicit system speech fallback opt-in, English/Bangla phrases, and wake notification routing to the selected companion voice screen.
+- Privacy Center: microphone, notification, overlay, accessibility and notification-listener status plus Android settings shortcuts.
+- Goal-to-Action: AI-generated task plan preview with explicit approval before creating tasks.
+
+Important limitations: Android 11 often lacks the modern on-device speech recognizer API, so wake phrase stays off unless the user explicitly enables system speech fallback. This is not a dedicated low-power DSP hotword engine. Mission Planner creates tasks but does not autonomously execute external actions.
+
+
+## Delivery status — AI request push notifications
+
+Source code added in this branch:
+
+- FCM token registration after sign-in and token removal before sign-out.
+- Android notification service for incoming AI message and call requests.
+- Notification payloads contain only request type and ID, not private message text.
+- Cloud Functions v2 triggers for the named Firestore database.
+- User-only Firestore rules for device token documents.
+
+Not deployed: Cloud Functions and Firestore rules. The project owner must deploy from the correct Firebase project with required billing/permissions and verify FCM on two real devices.

@@ -165,3 +165,17 @@ All entries above remain in the product backlog. They are not all implemented to
 - Notification Intelligence requires the user to enable Android Notification Access and select allowed apps.
 - Selected-app notification snippets are held in a capped in-memory digest only; no cloud upload, AI submission, analytics, or persistent content storage.
 - Remaining notification priorities, quiet hours, background announcements and AI summaries are separate future work.
+
+
+## Assistant reliability and privacy phase (PR #17)
+
+- Optional visible foreground wake phrase listener; on-device recognition first, with explicit system/cloud fallback opt-in.
+- English and Bangla wake phrase matcher for Mikasa/Eren; tap-to-open voice screen, no automatic command capture.
+- Privacy Center permission inventory and Android settings shortcuts.
+- Authenticated personal data JSON export; secret/token-like fields excluded.
+- AI Goal-to-Action plan preview (3–7 steps) with explicit approval before creating tasks.
+- FCM Android token registration, token removal on sign-out, generic incoming AI message/call notifications.
+- Firebase Functions v2 source and user-only Firestore device-token rules for push delivery.
+- Cloud functions and Firestore rules are not deployed. Live WebRTC calling, dedicated DSP wake word, autonomous multi-step execution, full account deletion and physical Android 11 tests remain incomplete.
+
+- Notification Intelligence extension: per-app Normal/Important/Muted priority and an explicit confirmation dialog before selected notification text is sent to AI for a summary.

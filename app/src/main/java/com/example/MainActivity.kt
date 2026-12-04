@@ -104,6 +104,9 @@ import com.example.ui.screens.MemoriesScreen
 import com.example.ui.screens.PhoneAssistantScreen
 import com.example.ui.screens.ReminderCenterScreen
 import com.example.ui.screens.NotificationIntelligenceScreen
+import com.example.ui.screens.PrivacyCenterScreen
+import com.example.ui.screens.WakePhraseSettingsScreen
+import com.example.ui.screens.MissionPlannerScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProjectsScreen
 import com.example.ui.screens.ResearchScreen
@@ -123,6 +126,8 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.companionAccentColor
 import com.example.ui.viewmodel.MikasaViewModel
+import com.example.device.WakePhraseService
+import com.example.device.MikasaMessagingService
 
 private data class TopNavItem(
     val route: String,
@@ -150,6 +155,9 @@ private val secondaryRouteTitles = mapOf(
     "tasks" to "Tasks",
     "reminders" to "Reminder Center",
     "notifications" to "Notification Intelligence",
+    "wake" to "Wake Phrase Settings",
+    "privacy" to "Privacy & Permissions",
+    "mission" to "Goal-to-Action Mission Planner",
     "memories" to "Personal Memories",
     "settings" to "Settings",
     "profile" to "Profile & Account",
@@ -232,6 +240,9 @@ private fun MikasaRootApp() {
 @Composable
 private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
     val context = LocalContext.current
+    val launchActivity = context as? MainActivity
+    val wakeCompanionId = launchActivity?.intent?.getStringExtra(WakePhraseService.EXTRA_WAKE_COMPANION)
+    val notificationRoute = launchActivity?.intent?.getStringExtra(MikasaMessagingService.EXTRA_OPEN_ROUTE)
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "home"
@@ -267,6 +278,21 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
         if (!target.isNullOrBlank()) {
             navigateToRoute(target)
             viewModel.consumeRequestedRoute()
+        }
+    }
+
+    LaunchedEffect(wakeCompanionId) {
+        if (wakeCompanionId == "mikasa" || wakeCompanionId == "eren") {
+            viewModel.switchCompanion(wakeCompanionId)
+            navigateToRoute("voice")
+            launchActivity?.intent?.removeExtra(WakePhraseService.EXTRA_WAKE_COMPANION)
+        }
+    }
+
+    LaunchedEffect(notificationRoute) {
+        if (notificationRoute == "connect") {
+            navigateToRoute("connect")
+            launchActivity?.intent?.removeExtra(MikasaMessagingService.EXTRA_OPEN_ROUTE)
         }
     }
 
@@ -485,7 +511,16 @@ private fun AuthenticatedMikasaShell(viewModel: MikasaViewModel) {
                                 ReminderCenterScreen()
                             }
                             composable("notifications") {
-                                NotificationIntelligenceScreen()
+                                NotificationIntelligenceScreen(viewModel = viewModel)
+                            }
+                            composable("wake") {
+                                WakePhraseSettingsScreen()
+                            }
+                            composable("privacy") {
+                                PrivacyCenterScreen(viewModel = viewModel)
+                            }
+                            composable("mission") {
+                                MissionPlannerScreen(viewModel = viewModel)
                             }
                             composable("memories") {
                                 MemoriesScreen(viewModel = viewModel)

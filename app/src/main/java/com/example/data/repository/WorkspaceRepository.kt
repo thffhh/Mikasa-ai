@@ -1004,4 +1004,91 @@ class WorkspaceRepository(
         } catch (_: Exception) {
         }
     }
+    /**
+     * Exports only the authenticated user's own Firestore profile and workspace data.
+     * Nested conversation messages are included. Secrets/tokens are excluded defensively.
+     */
+    suspend fun exportPersonalData(): Result<String> {
+        return try {
+            val uid = requireUserId()
+            val root = org.json.JSONObject()
+                .put("format", "mikasa-personal-data-v1")
+                .put("exportedAt", java.time.Instant.now().toString())
+                .put("userId", uid)
+
+            val profile = userDoc(uid).get().await()
+            if (profile.exists()) {
+                root.put("profile", jsonObjectFromMap(profile.data.orEmpty()))
+            }
+
+            val collectionNames = listOf(
+                "memories", "workspace_apps", "workspace_windows", "projects",
+                "tasks", "media_history", "action_logs", "library_items", "communication_settings"
+            )
+            collectionNames.forEach { collectionName ->
+                val docs = userDoc(uid).collection(collectionName).get().await()
+                val array = org.json.JSONArray()
+                docs.documents.forEach { doc ->
+                    array.put(
+                        org.json.JSONObject()
+                            .put("id", doc.id)
+                            .put("data", jsonObjectFromMap(doc.data.orEmpty()))
+                    )
+                }
+                root.put(collectionName, array)
+            }
+
+            val conversations = userDoc(uid).collection("conversations").get().await()
+            val conversationArray = org.json.JSONArray()
+            conversations.documents.forEach { conversation ->
+                val item = org.json.JSONObject()
+                    .put("id", conversation.id)
+                    .put("data", jsonObjectFromMap(conversation.data.orEmpty()))
+                val messages = conversation.reference.collection("messages").get().await()
+                val messageArray = org.json.JSONArray()
+                messages.documents.forEach { message ->
+                    messageArray.put(
+                        org.json.JSONObject()
+                            .put("id", message.id)
+                            .put("data", jsonObjectFromMap(message.data.orEmpty()))
+                    )
+                }
+                item.put("messages", messageArray)
+                conversationArray.put(item)
+            }
+            root.put("conversations", conversationArray)
+            Result.success(root.toString(2))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun jsonObjectFromMap(values: Map<String, Any?>): org.json.JSONObject =
+        org.json.JSONObject().apply {
+            values.forEach { (key, value) ->
+                val normalizedKey = key.lowercase()
+                if (
+                    normalizedKey.contains("password") ||
+                    normalizedKey.contains("secret") ||
+                    normalizedKey.contains("token") ||
+                    normalizedKey.contains("apikey") ||
+                    normalizedKey.contains("api_key")
+                ) return@forEach
+                put(key, toExportJsonValue(value))
+            }
+        }
+
+    private fun toExportJsonValue(value: Any?): Any? = when (value) {
+        null -> org.json.JSONObject.NULL
+        is String, is Number, is Boolean -> value
+        is com.google.firebase.Timestamp -> value.toDate().toInstant().toString()
+        is java.util.Date -> value.toInstant().toString()
+        is Map<*, *> -> jsonObjectFromMap(value.entries.associate { it.key.toString() to it.value })
+        is Iterable<*> -> org.json.JSONArray().apply { value.forEach { put(toExportJsonValue(it)) } }
+        is Array<*> -> org.json.JSONArray().apply { value.forEach { put(toExportJsonValue(it)) } }
+        else -> value.toString()
+    }
+
 }

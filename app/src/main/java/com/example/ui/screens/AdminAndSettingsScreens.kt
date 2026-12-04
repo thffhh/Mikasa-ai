@@ -80,6 +80,7 @@ import com.example.core.UiState
 import com.example.data.model.AdminConfig
 import com.example.data.model.CharacterProfile
 import com.example.data.security.SecureSecretStore
+import com.example.device.PushTokenManager
 import com.example.data.repository.signOutUser
 import com.example.media.MediaPlaybackBus
 import com.example.ui.components.CosmicBackdrop
@@ -122,6 +123,9 @@ fun UniverseHubScreen(
             add(HubDestination("Tasks", "Goals & task status", "tasks", Icons.Rounded.TaskAlt, AmberSignal))
             add(HubDestination("Reminder Center", "On-device scheduled alerts", "reminders", Icons.Rounded.Alarm, AmberSignal))
             add(HubDestination("Notifications", "Opt-in app notification digest", "notifications", Icons.Rounded.Notifications, ElectricCyan))
+            add(HubDestination("Wake Phrase", "Optional hands-free activation", "wake", Icons.Rounded.Mic, MikasaCrimson))
+            add(HubDestination("Privacy Center", "Permission inventory & controls", "privacy", Icons.Rounded.Settings, NeonEmerald))
+            add(HubDestination("Mission Planner", "AI goal-to-action task plan", "mission", Icons.Rounded.Psychology, CyberViolet))
             add(HubDestination("Memories", "Personal AI context", "memories", Icons.Rounded.Psychology, MikasaCrimson))
             add(HubDestination("Settings", "Performance & privacy", "settings", Icons.Rounded.Settings, TextSecondary))
             add(HubDestination("Profile", "Google ID & account", "profile", Icons.Rounded.Person, ElectricCyan))
@@ -363,7 +367,7 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             OutlinedButton(
-                onClick = { signOutUser(credentialManager, scope) },
+                onClick = { PushTokenManager.unregisterCurrentToken(context) { signOutUser(credentialManager, scope) } },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)

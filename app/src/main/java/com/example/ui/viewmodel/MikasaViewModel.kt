@@ -35,6 +35,7 @@ import com.example.data.repository.AiCommunicationRepository
 import com.example.data.repository.WorkspaceRepository
 import com.example.device.AppDiscoveryEngine
 import com.example.device.ReminderScheduler
+import com.example.device.PushTokenManager
 import com.example.device.ScreenContextStore
 import com.example.device.VoiceEngine
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -80,6 +81,14 @@ data class MediaPlayerState(
     val youtubeQuery: String = "lofi coding focus",
     val aiSummary: String = "",
     val isSummarizing: Boolean = false
+)
+
+data class MissionPlanUiState(
+    val goal: String = "",
+    val isGenerating: Boolean = false,
+    val steps: List<String> = emptyList(),
+    val error: String? = null,
+    val createdCount: Int = 0
 )
 
 class MikasaViewModel(
@@ -183,6 +192,9 @@ class MikasaViewModel(
     private val _researchState = MutableStateFlow(ResearchUiState())
     val researchState: StateFlow<ResearchUiState> = _researchState.asStateFlow()
 
+    private val _missionPlanState = MutableStateFlow(MissionPlanUiState())
+    val missionPlanState: StateFlow<MissionPlanUiState> = _missionPlanState.asStateFlow()
+
     private val _mediaState = MutableStateFlow(MediaPlayerState())
     val mediaState: StateFlow<MediaPlayerState> = _mediaState.asStateFlow()
 
@@ -199,6 +211,7 @@ class MikasaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureUserProfile(userDisplayName, userEmail, userPhotoUrl)
+            PushTokenManager.registerCurrentToken(appContext)
             _isAdmin.value = repository.checkIsAdmin()
             refreshDeviceState()
         }
@@ -844,6 +857,13 @@ class MikasaViewModel(
         }
     }
 
+    // --- PRIVACY & PERSONAL DATA EXPORT ---
+    fun exportPersonalData(onComplete: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(repository.exportPersonalData())
+        }
+    }
+
     // --- MEMORIES, PROJECTS, TASKS ---
     fun addMemory(companionId: String, title: String, content: String, source: String = "Manual") {
         viewModelScope.launch {
@@ -966,6 +986,91 @@ class MikasaViewModel(
                 )
             }
         }
+    }
+
+    // --- SAFE GOAL-TO-ACTION MISSION PLANNER ---
+    fun generateMissionPlan(goal: String) {
+        val cleanGoal = goal.trim().take(500)
+        if (cleanGoal.isBlank()) return
+        _missionPlanState.value = MissionPlanUiState(goal = cleanGoal, isGenerating = true)
+        viewModelScope.launch {
+            val companion = activeCompanion()
+            val config = (adminConfig.value as? UiState.Success)?.data ?: AdminConfig()
+            val mems = (memories.value as? UiState.Success)?.data ?: emptyList()
+            val prompt = """
+                Create a safe, practical action plan for this user goal: $cleanGoal
+
+                Return only 3 to 7 numbered task lines, one task per line.
+                Each task must be something the user can review and do themselves.
+                Do not claim you performed actions. Do not include purchases, sending messages,
+                calls, deleting data, sharing private information, changing security settings,
+                or controlling other apps/devices. Keep each task under 120 characters.
+                Format exactly:
+                1. First task
+                2. Second task
+            """.trimIndent()
+            try {
+                var generated = ""
+                aiEngine.streamCompanionReply(
+                    companion = companion,
+                    userPrompt = prompt,
+                    historyPairs = emptyList(),
+                    memories = mems,
+                    deviceSummary = "MIKASA safe mission planner. Tasks are previews only; nothing is executed until the user approves creating tasks.",
+                    modelName = config.defaultModel,
+                    customApiKey = secureSecretStore.get("gemini_api_key").orEmpty()
+                ).collect { generated = it }
+                val parsed = generated.lineSequence()
+                    .mapNotNull { line ->
+                        Regex("^\\s*(?:\\d+[.)]|[-•])\\s*(.+)$").find(line)
+                            ?.groupValues?.getOrNull(1)?.trim()
+                            ?.takeIf { it.length in 3..140 }
+                    }
+                    .distinct()
+                    .take(7)
+                    .toList()
+                if (parsed.isEmpty()) {
+                    _missionPlanState.value = MissionPlanUiState(
+                        goal = cleanGoal,
+                        error = "The AI did not return a usable numbered plan. Try a more specific goal."
+                    )
+                } else {
+                    _missionPlanState.value = MissionPlanUiState(goal = cleanGoal, steps = parsed)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _missionPlanState.value = MissionPlanUiState(
+                    goal = cleanGoal,
+                    error = aiEngine.formatAiError(e)
+                )
+            }
+        }
+    }
+
+    fun approveMissionPlan() {
+        val plan = _missionPlanState.value
+        if (plan.steps.isEmpty() || plan.isGenerating || plan.createdCount > 0) return
+        viewModelScope.launch {
+            var created = 0
+            plan.steps.forEach { step ->
+                val result = repository.addTask(
+                    title = step,
+                    notes = "Created from approved mission: ${plan.goal}",
+                    priority = "MEDIUM"
+                )
+                if (result.isSuccess) created++
+            }
+            _missionPlanState.value = plan.copy(
+                createdCount = created,
+                error = if (created == plan.steps.size) null else "Created $created of ${plan.steps.size} tasks. Check your Tasks screen."
+            )
+            _statusBanner.value = "Mission tasks created: $created/${plan.steps.size}."
+        }
+    }
+
+    fun clearMissionPlan() {
+        _missionPlanState.value = MissionPlanUiState()
     }
 
     // --- YOUTUBE & MEDIA3 ---

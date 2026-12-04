@@ -67,3 +67,15 @@ Accepting the current call invitation only changes its request status; it does n
 4. Add push delivery without exposing message contents in lock-screen previews by default.
 5. Add and test the live audio session and its call controls.
 6. Test notification announcements, voice commands, wake-word battery use, permission revocation, app backgrounding, network loss and Android 11 behavior.
+
+
+## Push notifications (implementation prepared)
+
+- Android registers an FCM token under the signed-in user's private `device_tokens` subcollection; token document IDs are SHA-256 hashes.
+- The token is removed before sign-out.
+- Cloud Functions v2 triggers on new `ai_messages` and `ai_calls` documents in the project's named Firestore database.
+- Notifications contain only request type and request ID; message text is not included in push payloads or lock-screen previews.
+- Android notification taps open AI Connections, where the user can review and accept/reject the request.
+- Firestore rules permit each user to read/write only their own device-token records.
+- The cloud function is source code only until deployed with Firebase CLI and appropriate project billing/permissions. Android also needs the matching `google-services.json` and FCM enabled in the Firebase project.
+- Named-database support in the Firebase Admin SDK is currently marked Public Preview; validate the deployment against the actual Firebase project before production.
